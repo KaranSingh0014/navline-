@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NavLine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Oswald:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070b16;
+      --ink: #f4f7ff;
+      --muted: #9aa6c2;
+      --red: #ff2a3c;
+      --cyan: #5ce1ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+    body { font: 16px/1.45 Archivo, "Segoe UI", sans-serif; overflow: hidden; }
+    .topbar {
+      position: fixed; inset: 0 0 auto 0; z-index: 20;
+      display: grid; grid-template-columns: 1fr auto 1fr;
+      align-items: center; padding: 16px 28px 6px; pointer-events: none;
+    }
+    .topbar > * { pointer-events: auto; }
+    .brand { font: 700 13px/0.95 Oswald, Impact, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; }
+    .brand span { display: block; }
+    .mark { font: 700 22px/1 Oswald, sans-serif; letter-spacing: 0.2em; color: var(--red); text-align: center; }
+    .mark small { display: block; margin-top: 3px; font: 500 10px/1 IBM Plex Mono, monospace; letter-spacing: 0.16em; color: var(--muted); }
+    .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+    .pill {
+      border: 1px solid var(--red); border-radius: 999px; padding: 8px 14px;
+      font: 500 12px/1 IBM Plex Mono, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+      box-shadow: 0 0 18px rgba(255, 42, 60, 0.45); animation: pillpulse 1.8s ease-in-out infinite;
+    }
+    .pill.bad { background: var(--red); color: #fff; }
+    @keyframes pillpulse { 50% { box-shadow: 0 0 28px rgba(255, 42, 60, 0.9); } }
+    .menu { display: flex; gap: 8px; }
+    .menu button, .navbtn {
+      background: transparent; color: var(--ink); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 8px 10px; cursor: pointer;
+      font: 500 11px/1 IBM Plex Mono, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .menu button.on { border-color: var(--red); color: var(--red); }
+    .strip {
+      position: fixed; top: 62px; left: 0; right: 0; z-index: 19;
+      display: flex; gap: 28px; overflow: hidden; white-space: nowrap;
+      padding: 8px 28px; border-top: 1px solid rgba(255,42,60,0.28); border-bottom: 1px solid rgba(255,42,60,0.28);
+      font: 500 12px/1 IBM Plex Mono, monospace; letter-spacing: 0.08em;
+      color: var(--muted); background: rgba(7, 11, 22, 0.78);
+    }
+    .strip b { color: var(--ink); font-weight: 500; }
+    .strip .hot { color: var(--red); }
+    .stage { position: relative; height: 100vh; }
+    .slide {
+      position: absolute; inset: 0; padding: 108px 36px 100px;
+      opacity: 0; transform: translateX(10vw) scale(0.94);
+      transition: opacity 380ms ease, transform 560ms cubic-bezier(.16,.84,.24,1);
+      pointer-events: none;
+    }
+    .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+    .kicker { font: 500 12px/1 IBM Plex Mono, monospace; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); margin: 0 0 10px; }
+    h1, h2 { font-family: Oswald, Impact, sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 0; }
+    h1 { font-size: clamp(40px, 6vw, 76px); line-height: 0.9; }
+    h2 { font-size: clamp(34px, 4.6vw, 62px); line-height: 0.92; }
+    .lede { max-width: 36rem; color: var(--muted); margin: 12px 0 0; }
+    .hero-copy .lede, .line-core .lede { margin-left: auto; margin-right: auto; }
+    .bgword {
+      position: absolute; left: -6vw; right: -6vw; top: 22%;
+      font: 700 clamp(72px, 13vw, 168px)/0.78 Oswald, sans-serif;
+      letter-spacing: 0.01em; text-transform: uppercase; color: rgba(255,255,255,0.07);
+      white-space: nowrap; animation: drift 16s linear infinite; pointer-events: none;
+    }
+    @keyframes drift { from { transform: translateX(2%); } to { transform: translateX(-16%); } }
+    .shop-layout, .desk-layout, .price-layout, .line-layout, .keys-layout {
+      position: relative; z-index: 1; height: 100%; display: grid; gap: 22px; align-items: center;
+    }
+    .shop-layout, .line-layout { grid-template-columns: 210px 1fr 210px; }
+    .desk-layout, .keys-layout { grid-template-columns: 1.05fr 0.95fr; }
+    .price-layout { grid-template-columns: 200px 1fr 200px; }
+    .rail { display: grid; gap: 18px; align-content: center; }
+    .rail div, .fig, .chip {
+      border-top: 1px solid rgba(255,42,60,0.35); padding-top: 8px;
+    }
+    .rail span, .fig span, .chip span, .tele span {
+      display: block; color: var(--muted); font: 500 11px/1.2 IBM Plex Mono, monospace;
+      letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    .rail strong, .fig strong, .chip strong, .tele strong {
+      display: block; margin-top: 6px; font: 500 28px/1 IBM Plex Mono, monospace;
+    }
+    .hero-copy { text-align: center; }
+    .object { position: relative; width: min(420px, 46vw); height: min(420px, 52vh); margin: 0 auto 8px; }
+    .object svg { width: 100%; height: 100%; overflow: visible; }
+    .vault-fill { fill: #141c30; stroke: rgba(255,255,255,0.08); }
+    .dial-fill { fill: #1b1020; }
+    .contour path, .stroke path, .track path, .cycle path {
+      fill: none; stroke: var(--red); stroke-width: 2.6;
+      filter: drop-shadow(0 0 7px rgba(255,42,60,0.95));
+      stroke-dasharray: 1800; stroke-dashoffset: 1800;
+    }
+    .slide.active .contour path, .slide.active .stroke path, .slide.active .track path, .slide.active .cycle path {
+      animation: draw 1.35s ease forwards, glow 1.7s ease-in-out 1.35s infinite;
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes glow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(255,42,60,0.55)); opacity: 0.72; }
+      50% { filter: drop-shadow(0 0 16px rgba(255,42,60,1)); opacity: 1; }
+    }
+    .card {
+      position: relative; background: linear-gradient(180deg, #121a30, #0b1222);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 22px 22px 78px; min-height: 340px;
+    }
+    .card > :not(.stroke) { position: relative; z-index: 1; }
+    .slide.active .card { animation: cardin 700ms cubic-bezier(.2,.8,.2,1); }
+    @keyframes cardin { from { transform: scale(0.84) rotateX(14deg); opacity: 0.15; } }
+    .stroke { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); pointer-events: none; }
+    .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    button.act {
+      font: 600 12px/1 Oswald, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+      border: 1px solid var(--ink); background: var(--ink); color: #081018;
+      border-radius: 999px; padding: 11px 14px; cursor: pointer;
+    }
+    button.act.secondary { background: transparent; color: var(--ink); }
+    button.act.danger { background: var(--red); border-color: var(--red); color: white; }
+    button:disabled { opacity: 0.45; cursor: wait; }
+    .cycle { width: min(520px, 100%); height: 92px; margin-top: 22px; }
+    .cycle-labels { display: flex; justify-content: space-between; max-width: 520px; color: var(--muted); font: 500 11px/1 IBM Plex Mono, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+    .tele { display: grid; gap: 18px; }
+    .diagram { position: relative; min-height: 420px; display: grid; place-items: center; }
+    .diagram > div { width: min(760px, 100%); text-align: center; }
+    .diagram .row { justify-content: center; }
+    .diagram .lede, .diagram .note { margin-left: auto; margin-right: auto; }
+    .track { width: 100%; height: auto; }
+    .reject { display: none; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--red); background: rgba(255,42,60,0.08); }
+    body.rejected .reject { display: block; }
+    .reject strong { display: block; font: 700 28px/1 Oswald, sans-serif; letter-spacing: 0.08em; color: var(--red); }
+    .line-core { position: relative; text-align: center; min-height: 460px; display: grid; place-items: center; }
+    #linefall { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .line-core > div { position: relative; z-index: 1; padding: 18px 28px; background: radial-gradient(circle, rgba(7,11,22,0.82) 0 46%, rgba(7,11,22,0) 74%); }
+    .metal {
+      position: relative; z-index: 1;
+      font: 700 clamp(110px, 18vw, 230px)/0.78 Oswald, sans-serif;
+      background: linear-gradient(180deg, #fff 0%, #d5deef 28%, #8b95ab 48%, #f8fbff 62%, #9aa3b8 78%, #eef3ff 100%);
+      background-size: 100% 220%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 10px 0 rgba(255,42,60,0.28));
+      animation: shine 2.8s linear infinite;
+    }
+    @keyframes shine { from { background-position: 0 0; } to { background-position: 0 100%; } }
+    .scene { position: relative; height: min(520px, 62vh); }
+    #vault { width: 100%; height: 100%; display: block; }
+    .orbit { position: absolute; inset: 8% 4%; pointer-events: none; }
+    .chip { position: absolute; background: rgba(7,11,22,0.55); padding: 8px 10px 8px; }
+    .chip:nth-child(1) { top: 8%; left: 0; }
+    .chip:nth-child(2) { top: 18%; right: 0; }
+    .chip:nth-child(3) { bottom: 16%; left: 4%; }
+    .chip:nth-child(4) { bottom: 8%; right: 2%; }
+    .dock {
+      position: fixed; left: 28px; right: 28px; bottom: 16px; z-index: 21;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: end;
+    }
+    #log {
+      min-height: 52px; max-height: 84px; overflow: auto; white-space: pre-wrap;
+      background: rgba(8, 12, 22, 0.9); border: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 12px; font: 12px/1.4 IBM Plex Mono, monospace; color: #d7deee;
+    }
+    #cascade { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+    .note { color: var(--muted); font-size: 13px; }
+    .agree { color: #7dffb2; }
+    .disagree { color: var(--red); }
+    @media (max-width: 980px) {
+      body { overflow: auto; }
+      .slide { position: relative; opacity: 1; transform: none; pointer-events: auto; min-height: 100vh; }
+      .shop-layout, .desk-layout, .price-layout, .line-layout, .keys-layout { grid-template-columns: 1fr; }
+      .menu { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span>Nav</span><span>Line</span></div>
+    <div class="mark">50<small>LTV</small></div>
+    <div class="top-right">
+      <div class="pill" id="pill">Reading prices</div>
+      <nav class="menu" id="menu"></nav>
+    </div>
+  </header>
+  <div class="strip" id="strip">Loading the live price strip…</div>
+  <canvas id="cascade"></canvas>
+
+  <main class="stage">
+    <section class="slide active" id="shop" data-name="Shop">
+      <div class="bgword">CASH TODAY · LOCK THE FUND · CASH TODAY</div>
+      <div class="shop-layout">
+        <div class="rail">
+          <div><span>Locked tBILL</span><strong data-stat="locked">—</strong></div>
+          <div><span>Dollars drawn</span><strong data-stat="debt">—</strong></div>
+          <div><span>Can still draw</span><strong data-stat="room">—</strong></div>
+        </div>
+        <div class="hero-copy">
+          <p class="kicker">Stellar testnet · stand-in tokens</p>
+          <div class="object">
+            <svg viewBox="0 0 420 420" aria-hidden="true">
+              <path class="vault-fill" d="M118 78 H302 L338 118 V292 L302 342 H118 L82 292 V118 Z" />
+              <circle class="dial-fill" cx="210" cy="214" r="62" />
+              <g class="contour">
+                <path d="M118 78 H302 L338 118 V292 L302 342 H118 L82 292 V118 Z" />
+                <path d="M210 152 A62 62 0 1 1 209.9 152" />
+                <path d="M210 214 L248 186" />
+                <path d="M150 108 H270" />
+                <path d="M128 300 H292" />
+              </g>
+              <text x="210" y="222" text-anchor="middle" fill="#f4f7ff" font-family="Oswald, sans-serif" font-size="28" letter-spacing="3">TBILL</text>
+            </svg>
+          </div>
+          <h1>Lock the fund.<br />Draw today.</h1>
+          <p class="lede">The shop holds a fund token worth about one dollar and needs cash today. Selling waits until tomorrow. NavLine locks the token and lets the shop draw dollars against it. tBILL and dUSD are demo stand-ins, not a real fund.</p>
+        </div>
+        <div class="rail">
+          <div><span>Published value</span><strong data-stat="nav">—</strong></div>
+          <div><span>Live USDC</span><strong data-stat="live">—</strong></div>
+          <div><span>Prices agree</span><strong data-stat="agree">—</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="desk" data-name="Desk">
+      <div class="bgword">LOCKED · DRAWN · OPEN · LOCKED</div>
+      <div class="desk-layout">
+        <div>
+          <p class="kicker">Treasurer desk</p>
+          <h2>The owner<br />holds the keys.</h2>
+          <p class="lede">Lock tBILL, draw dUSD, repay, and unlock. A draw is refused when the published fund value and the live dollar price disagree.</p>
+          <div class="figures" style="margin-top:22px">
+            <div class="fig"><span>Locked tBILL</span><strong id="locked">—</strong></div>
+            <div class="fig"><span>Dollars drawn</span><strong id="debt">—</strong></div>
+            <div class="fig"><span>Can still draw</span><strong id="room">—</strong></div>
+          </div>
+          <div class="row">
+            <button class="act" data-act="deposit">Lock 2,000 tBILL</button>
+            <button class="act" data-act="draw">Draw 100 dUSD</button>
+            <button class="act secondary" data-act="repay">Repay the draw</button>
+            <button class="act secondary" data-act="withdraw">Unlock tBILL</button>
+          </div>
+          <p class="note">tBILL and dUSD are demo stand-ins.</p>
+          <svg class="cycle" viewBox="0 0 520 92" aria-hidden="true">
+            <path d="M16 58 H110 L140 28 H220 L250 58 H340 L370 28 H504" />
+            <path d="M16 78 H504" />
+          </svg>
+          <div class="cycle-labels"><span>Lock</span><span>Draw</span><span>Repay</span><span>Unlock</span></div>
+        </div>
+        <div class="card">
+          <svg class="stroke" viewBox="0 0 400 280" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M28 258 C120 236, 190 272, 270 246 S 350 228, 382 252" />
+          </svg>
+          <p class="kicker">Position</p>
+          <h2 style="font-size:42px">Half the<br />locked value.</h2>
+          <p class="lede">The line lends up to 50 percent of the locked stand-in tokens, and only while the two prices agree within 2 percent.</p>
+          <div class="figures" style="margin-top:28px">
+            <div class="fig"><span>Loan to value</span><strong>50%</strong></div>
+            <div class="fig"><span>Price band</span><strong>2%</strong></div>
+            <div class="fig"><span>Stand-in fund</span><strong>tBILL</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="prices" data-name="Prices">
+      <div class="bgword">TWO PRICES · ONE GATE · TWO PRICES</div>
+      <div class="price-layout">
+        <div class="tele">
+          <div><span>Published fund value</span><strong id="nav">—</strong></div>
+          <div><span>Live USDC price</span><strong id="live">—</strong></div>
+          <div><span>Deviation</span><strong id="dev">—</strong></div>
+          <div><span>Band</span><strong>200 bps</strong></div>
+        </div>
+        <div class="diagram">
+          <div style="width:100%">
+            <p class="kicker">Price check</p>
+            <h2>Two prices.<br />One gate.</h2>
+            <svg class="track" viewBox="0 0 640 250" aria-hidden="true">
+              <path d="M24 168 C90 36, 170 36, 220 140 S 330 230, 390 120 S 500 28, 616 96" />
+              <path d="M24 196 H616" />
+              <path d="M120 196 V150" />
+              <path d="M320 196 V118" />
+              <path d="M520 196 V78" />
+            </svg>
+            <p class="lede" id="check">No price check has been written on chain yet.</p>
+            <div class="reject" id="reject">
+              <strong>Draw refused</strong>
+              <p id="reject-copy">The published fund value and the live dollar price do not agree. The rejection is written on chain.</p>
+            </div>
+            <div class="row">
+              <button class="act secondary" data-act="republish">Republish fund value 1.00</button>
+              <button class="act danger" data-act="break-price">Break the price</button>
+              <button class="act secondary" data-act="record-check">Write the price check on chain</button>
+            </div>
+            <p class="note">The published value is set by this demo. The live dollar price is Reflector’s testnet USDC feed.</p>
+          </div>
+        </div>
+        <div class="tele">
+          <div><span>Prices agree</span><strong id="agree">—</strong></div>
+          <div><span>Last on-chain check</span><strong id="last">—</strong></div>
+          <div><span>Pool liquidity</span><strong id="liq">—</strong></div>
+          <div><span>Oracle</span><strong>USDC</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="line" data-name="Line">
+      <div class="bgword">OPEN DRAW · STILL OPEN · OPEN DRAW</div>
+      <div class="line-layout">
+        <div class="rail">
+          <div><span>Locked tBILL</span><strong data-stat="locked">—</strong></div>
+          <div><span>Dollars drawn</span><strong data-stat="debt">—</strong></div>
+          <div><span>Loan to value</span><strong>50%</strong></div>
+        </div>
+        <div class="line-core">
+          <canvas id="linefall"></canvas>
+          <div>
+            <p class="kicker">Available draw</p>
+            <div class="metal" id="metal">—</div>
+            <h2>Still open<br />on the line.</h2>
+            <p class="lede">This figure is how many stand-in dollars the shop can still draw against the locked tokens.</p>
+          </div>
+        </div>
+        <div class="rail">
+          <div><span>Published value</span><strong data-stat="nav">—</strong></div>
+          <div><span>Live USDC</span><strong data-stat="live">—</strong></div>
+          <div><span>Prices agree</span><strong data-stat="agree">—</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="keys" data-name="Keys">
+      <div class="bgword">DAILY CAP · NO UNLOCK · DAILY CAP</div>
+      <div class="keys-layout">
+        <div>
+          <p class="kicker">Bookkeeper key</p>
+          <h2>A daily cap.<br />No unlock.</h2>
+          <p class="lede">The owner can name a bookkeeper who may draw up to 200 dUSD a day. The bookkeeper cannot change the fund value and cannot unlock the tokens.</p>
+          <div class="figures" style="margin-top:18px">
+            <div class="fig"><span>Daily cap</span><strong id="cap">—</strong></div>
+            <div class="fig"><span>Drawn today</span><strong id="drawn">—</strong></div>
+            <div class="fig"><span>Stand-in debt token</span><strong>dUSD</strong></div>
+          </div>
+          <div class="row">
+            <button class="act secondary" data-act="name-bookkeeper">Name the bookkeeper, cap 200</button>
+            <button class="act" data-act="bookkeeper-draw">Bookkeeper draws 200</button>
+            <button class="act secondary" data-act="bookkeeper-over-cap">Bookkeeper tries 1 more</button>
+            <button class="act secondary" data-act="bookkeeper-unlock">Bookkeeper tries to unlock</button>
+          </div>
+        </div>
+        <div class="scene" aria-hidden="true">
+          <canvas id="vault"></canvas>
+          <div class="orbit">
+            <div class="chip"><span>Cap</span><strong data-stat="cap">—</strong></div>
+            <div class="chip"><span>Drawn</span><strong data-stat="drawn">—</strong></div>
+            <div class="chip"><span>Role</span><strong>Clerk</strong></div>
+            <div class="chip"><span>Unlock</span><strong>No</strong></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="dock">
+    <button class="navbtn" id="prev" type="button">Prev</button>
+    <div id="log">The desk is ready. Lock tokens, draw, or break the price to see a draw refused.</div>
+    <button class="navbtn" id="next" type="button">Next</button>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    const menu = document.getElementById("menu");
+    const log = document.getElementById("log");
+    const buttons = [...document.querySelectorAll("button.act")];
+    let index = 0;
+    let cascadeTimer = 0;
+    let lineBits = [];
+
+    slides.forEach((slide, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = slide.dataset.name;
+      b.addEventListener("click", () => go(i));
+      menu.appendChild(b);
+    });
+
+    function go(next) {
+      index = (next + slides.length) % slides.length;
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+      [...menu.children].forEach((b, i) => b.classList.toggle("on", i === index));
+      document.querySelectorAll(".contour path, .stroke path, .track path, .cycle path").forEach((path) => {
+        path.style.animation = "none";
+        path.getBoundingClientRect();
+        path.style.animation = "";
+      });
+      burst();
+      history.replaceState(null, "", "#" + slides[index].id);
+    }
+
+    function burst() {
+      const canvas = document.getElementById("cascade");
+      const ctx = canvas.getContext("2d");
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+      const bits = Array.from({ length: 90 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 220,
+        s: 4 + Math.random() * 9,
+        v: 7 + Math.random() * 9,
+        c: Math.random() > 0.45 ? "#ff2a3c" : "#f4f7ff",
+      }));
+      const start = performance.now();
+      cancelAnimationFrame(cascadeTimer);
+      const tick = (now) => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        bits.forEach((bit) => {
+          bit.y += bit.v;
+          ctx.fillStyle = bit.c;
+          ctx.fillRect(bit.x, bit.y, bit.s, bit.s);
+        });
+        if (now - start < 780) cascadeTimer = requestAnimationFrame(tick);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      };
+      cascadeTimer = requestAnimationFrame(tick);
+    }
+
+    function sizeCanvas(canvas) {
+      const box = canvas.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(box.width * dpr));
+      canvas.height = Math.max(1, Math.floor(box.height * dpr));
+      return dpr;
+    }
+
+    function seedLine() {
+      const canvas = document.getElementById("linefall");
+      lineBits = Array.from({ length: 140 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        s: 2 + Math.random() * 5,
+        v: 0.004 + Math.random() * 0.01,
+        c: Math.random() > 0.4 ? "#ff2a3c" : "#f4f7ff",
+      }));
+      sizeCanvas(canvas);
+    }
+
+    function drawLine() {
+      const canvas = document.getElementById("linefall");
+      if (slides[index].id === "line") {
+        const dpr = sizeCanvas(canvas);
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        lineBits.forEach((bit) => {
+          bit.y += bit.v;
+          if (bit.y > 1.05) bit.y = -0.05;
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = bit.c;
+          ctx.fillRect(bit.x * canvas.width, bit.y * canvas.height, bit.s * dpr, bit.s * dpr);
+        });
+        ctx.globalAlpha = 1;
+      }
+      requestAnimationFrame(drawLine);
+    }
+
+    function drawVault(now) {
+      const canvas = document.getElementById("vault");
+      const dpr = sizeCanvas(canvas);
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const rot = Math.sin(now / 1800) * 0.62;
+      const tilt = -0.42;
+      const project = (x, y, z) => {
+        const cy = Math.cos(rot), sy = Math.sin(rot);
+        const x1 = x * cy - z * sy;
+        const z1 = x * sy + z * cy;
+        const y1 = y * Math.cos(tilt) - z1 * Math.sin(tilt);
+        const z2 = y * Math.sin(tilt) + z1 * Math.cos(tilt);
+        const scale = (Math.min(w, h) * 0.62) / (5.2 - z2);
+        return [w / 2 + x1 * scale, h / 2 + y1 * scale, z2];
+      };
+      const box = [];
+      for (const x of [-1.15, 1.15]) for (const y of [-1.15, 1.15]) for (const z of [-1.15, 1.15]) box.push([x, y, z]);
+      const faces = [
+        [0, 1, 3, 2, "#3a1020"],
+        [4, 6, 7, 5, "#1a2744"],
+        [0, 4, 5, 1, "#241428"],
+        [2, 3, 7, 6, "#182033"],
+        [0, 2, 6, 4, "#2a1630"],
+        [1, 5, 7, 3, "#301820"],
+      ];
+      faces
+        .map((face) => {
+          const pts = face.slice(0, 4).map((i) => project(...box[i]));
+          const depth = pts.reduce((sum, p) => sum + p[2], 0) / 4;
+          return { pts, depth, fill: face[4] };
+        })
+        .sort((a, b) => a.depth - b.depth)
+        .forEach((face) => {
+          ctx.beginPath();
+          face.pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+          ctx.closePath();
+          ctx.fillStyle = face.fill;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(92,225,255,0.75)";
+          ctx.lineWidth = 1.4 * dpr;
+          ctx.stroke();
+        });
+      ctx.strokeStyle = "#ff2a3c";
+      ctx.shadowColor = "#ff2a3c";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2 * dpr;
+      const onFace = (u, v) => project(u, v, 1.16);
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const r = 0.34 + ring * 0.14;
+          const p = onFace(Math.cos(a) * r, Math.sin(a) * r);
+          if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+        }
+        ctx.stroke();
+      }
+      for (let spoke = 0; spoke < 8; spoke++) {
+        const a = rot * 1.4 + (spoke * Math.PI) / 4;
+        const inner = onFace(Math.cos(a) * 0.12, Math.sin(a) * 0.12);
+        const outer = onFace(Math.cos(a) * 0.6, Math.sin(a) * 0.6);
+        ctx.beginPath();
+        ctx.moveTo(inner[0], inner[1]);
+        ctx.lineTo(outer[0], outer[1]);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].forEach(([x, y]) => {
+        const p = onFace(x, y);
+        ctx.beginPath();
+        ctx.fillStyle = "#5ce1ff";
+        ctx.arc(p[0], p[1], 4.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      requestAnimationFrame(drawVault);
+    }
+
+    document.getElementById("prev").onclick = () => go(index - 1);
+    document.getElementById("next").onclick = () => go(index + 1);
+    addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") go(index + 1);
+      if (event.key === "ArrowLeft") go(index - 1);
+    });
+    const fromHash = slides.findIndex((slide) => "#" + slide.id === location.hash);
+    go(fromHash >= 0 ? fromHash : 0);
+    seedLine();
+    requestAnimationFrame(drawLine);
+    requestAnimationFrame(drawVault);
+
+    const n = (v) => v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+    function setStat(name, value) {
+      document.querySelectorAll(`[data-stat="${name}"]`).forEach((el) => { el.textContent = value; });
+    }
+
+    function show(state) {
+      if (!state) return;
+      document.getElementById("locked").textContent = n(state.locked);
+      document.getElementById("debt").textContent = n(state.debt);
+      document.getElementById("room").textContent = n(state.maxDraw);
+      document.getElementById("nav").textContent = n(state.published);
+      document.getElementById("live").textContent = n(state.live);
+      document.getElementById("dev").textContent = state.deviationBps == null ? "—" : state.deviationBps + " bps";
+      document.getElementById("liq").textContent = n(state.liquidity);
+      document.getElementById("metal").textContent = n(state.maxDraw);
+      document.getElementById("cap").textContent = state.desk ? n(state.desk.dailyCap) : "—";
+      document.getElementById("drawn").textContent = state.desk ? n(state.desk.drawnToday) : "—";
+      setStat("locked", n(state.locked));
+      setStat("debt", n(state.debt));
+      setStat("room", n(state.maxDraw));
+      setStat("nav", n(state.published));
+      setStat("live", n(state.live));
+      setStat("agree", state.pricesAgree ? "Yes" : "No");
+      setStat("cap", state.desk ? n(state.desk.dailyCap) : "—");
+      setStat("drawn", state.desk ? n(state.desk.drawnToday) : "—");
+      const agree = document.getElementById("agree");
+      agree.textContent = state.pricesAgree ? "Yes" : "No";
+      agree.className = state.pricesAgree ? "agree" : "disagree";
+      const last = state.lastCheck;
+      document.getElementById("last").textContent = last ? (last.accepted ? "Accepted" : "Rejected") : "—";
+      const pill = document.getElementById("pill");
+      pill.textContent = state.pricesAgree ? "Prices agree" : "Draw refused";
+      pill.classList.toggle("bad", !state.pricesAgree);
+      document.body.classList.toggle("rejected", !state.pricesAgree);
+      document.getElementById("strip").innerHTML =
+        `<span>LIVE STRIP</span>` +
+        `<span>PUBLISHED <b>${n(state.published)}</b></span>` +
+        `<span>USDC <b>${n(state.live)}</b></span>` +
+        `<span class="${state.pricesAgree ? "" : "hot"}">${state.pricesAgree ? "PRICES AGREE" : "PRICES DISAGREE"}</span>` +
+        `<span>LOCKED <b>${n(state.locked)}</b> TBILL STAND-IN</span>` +
+        `<span>DRAWN <b>${n(state.debt)}</b> DUSD STAND-IN</span>` +
+        `<span>OPEN <b>${n(state.maxDraw)}</b></span>`;
+      document.getElementById("check").textContent = state.pricesAgree
+        ? `The prices agree. Published ${n(state.published)}, live USDC ${n(state.live)}. A draw can go through.`
+        : `The prices disagree. Published ${n(state.published)}, live USDC ${n(state.live)}. Draws are closed.`;
+      if (last && !last.accepted) {
+        document.getElementById("reject-copy").textContent =
+          `On-chain check rejected. Published ${n(last.published)}, live USDC ${n(last.live)}, deviation ${last.deviationBps} bps.`;
+      }
+    }
+
+    async function refresh() {
+      const res = await fetch("/api/state");
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "Could not read the desk");
+      show(body);
+    }
+
+    async function run(name) {
+      buttons.forEach((b) => b.disabled = true);
+      log.textContent = "Sending to Stellar testnet…";
+      try {
+        const res = await fetch("/api/" + name, { method: "POST" });
+        const body = await res.json();
+        show(body.state);
+        if (name === "break-price" && body.result) {
+          go(2);
+          log.textContent = [
+            "Published fund value set to 100.",
+            "NAV tx: " + body.result.navHash,
+            "Price check tx: " + body.result.checkHash,
+            body.result.drawRejected
+              ? "The next draw was refused because the published value and the live dollar price do not agree."
+              : "The draw was not refused.",
+          ].join("\n");
+        } else if (!res.ok) {
+          log.textContent = explain(name, body.error || "");
+        } else {
+          log.textContent = "Confirmed.\n" + (typeof body.result === "string" ? "Tx: " + body.result : JSON.stringify(body.result));
+        }
+      } catch (err) {
+        log.textContent = err.message;
+      } finally {
+        buttons.forEach((b) => b.disabled = false);
+      }
+    }
+
+    function explain(name, raw) {
+      if (name === "bookkeeper-over-cap" || raw.includes("#9")) {
+        return "Refused. The bookkeeper has already drawn today's limit of 200.";
+      }
+      if (name === "bookkeeper-unlock") {
+        return "Refused. The bookkeeper cannot unlock the treasurer's tokens.";
+      }
+      if (raw.includes("#2")) {
+        return "Refused. The published fund value and the live dollar price do not agree.";
+      }
+      if (raw.includes("#1") && name === "deposit") {
+        return "Refused. The treasurer does not hold enough stand-in tBILL to lock.";
+      }
+      return "Refused. " + raw;
+    }
+
+    buttons.forEach((b) => b.addEventListener("click", () => run(b.dataset.act)));
+    refresh().catch((err) => { log.textContent = err.message; });
+    setInterval(() => refresh().catch(() => {}), 15000);
+  </script>
+</body>
+</html>

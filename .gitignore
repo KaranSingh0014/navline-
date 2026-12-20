@@ -1,0 +1,9 @@
+/target
+/web/node_modules
+/web/dist
+/web/public/session.json
+/.stellar
+*.wasm
+.DS_Store
+.env
+.env.*

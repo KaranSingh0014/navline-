@@ -1,0 +1,268 @@
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  Address,
+  Contract,
+  Keypair,
+  Networks,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+} from "@stellar/stellar-sdk";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const deployment = JSON.parse(readFileSync(join(root, "deployments/testnet.json"), "utf8"));
+const UNIT = 10_000_000n;
+const server = new rpc.Server(deployment.rpc);
+
+function secret(name) {
+  return execFileSync("stellar", ["keys", "secret", name], { encoding: "utf8" }).trim();
+}
+
+function address(name) {
+  return execFileSync("stellar", ["keys", "address", name], { encoding: "utf8" }).trim();
+}
+
+function keysReady() {
+  try {
+    address("navline-admin");
+    address("navline-treasurer");
+    address("navline-bookkeeper");
+    address("navline-lender");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function i128(value) {
+  return nativeToScVal(BigInt(value), { type: "i128" });
+}
+
+function addr(value) {
+  return new Address(value).toScVal();
+}
+
+async function simulate(contractId, method, args) {
+  const account = await server.getAccount(deployment.admin);
+  const tx = new TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(sim.error);
+  }
+  return scValToNative(sim.result.retval);
+}
+
+async function send(sourceName, contractId, method, args) {
+  const kp = Keypair.fromSecret(secret(sourceName));
+  const account = await server.getAccount(kp.publicKey());
+  let tx = new TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(60)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    const err = new Error(sim.error);
+    err.rejected = true;
+    throw err;
+  }
+  tx = rpc.assembleTransaction(tx, sim).build();
+  tx.sign(kp);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") {
+    throw new Error(sent.errorResult?.toString?.() || "submit failed");
+  }
+  let got = await server.getTransaction(sent.hash);
+  for (let i = 0; i < 45 && got.status === "NOT_FOUND"; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    got = await server.getTransaction(sent.hash);
+  }
+  if (got.status !== "SUCCESS") {
+    const err = new Error(`transaction ${sent.hash} ended ${got.status}`);
+    err.hash = sent.hash;
+    err.rejected = true;
+    throw err;
+  }
+  return sent.hash;
+}
+
+function units(value) {
+  if (value === null || value === undefined) return null;
+  return Number(value) / 1e7;
+}
+
+async function readState() {
+  const treasurer = keysReady() ? address("navline-treasurer") : null;
+  const quote = await simulate(deployment.navline, "quote", []);
+  const last = await simulate(deployment.navline, "last_check", []);
+  const position = treasurer
+    ? await simulate(deployment.navline, "get_position", [addr(treasurer)])
+    : { collateral: 0, debt: 0 };
+  const maxDraw = treasurer
+    ? await simulate(deployment.navline, "max_draw", [addr(treasurer)])
+    : 0;
+  const desk = treasurer
+    ? await simulate(deployment.navline, "get_desk", [addr(treasurer)])
+    : null;
+  const liquidity = await simulate(deployment.navline, "liquidity", []);
+  const nav = await simulate(deployment.nav, "last_nav", []);
+  return {
+    deployment,
+    treasurer,
+    bookkeeper: keysReady() ? address("navline-bookkeeper") : null,
+    locked: units(position.collateral),
+    debt: units(position.debt),
+    maxDraw: units(maxDraw),
+    liquidity: units(liquidity),
+    published: nav ? units(nav.price) : null,
+    publishedAt: nav ? Number(nav.timestamp) : null,
+    live: quote ? units(quote.oracle) : null,
+    deviationBps: quote ? Number(quote.deviation_bps) : null,
+    pricesAgree: Boolean(quote?.accepted),
+    checkedAt: quote ? Number(quote.checked_at) : null,
+    lastCheck: last
+      ? {
+          accepted: Boolean(last.accepted),
+          published: units(last.nav),
+          live: units(last.oracle),
+          deviationBps: Number(last.deviation_bps),
+          checkedAt: Number(last.checked_at),
+        }
+      : null,
+    desk: desk
+      ? {
+          bookkeeper: desk.bookkeeper,
+          dailyCap: units(desk.daily_cap),
+          drawnToday: units(desk.drawn_today),
+        }
+      : null,
+  };
+}
+
+async function ensureBalance(tokenId, holder, needed) {
+  const balance = BigInt(await simulate(tokenId, "balance", [addr(holder)]));
+  if (balance >= needed) return;
+  await send("navline-admin", tokenId, "mint", [addr(holder), i128(needed - balance)]);
+}
+
+async function act(name) {
+  const treasurer = address("navline-treasurer");
+  const bookkeeper = address("navline-bookkeeper");
+  const line = deployment.navline;
+  if (name === "deposit") {
+    // The lock button spends stand-in tBILL. Mint the shortfall so a judge can lock again.
+    await ensureBalance(deployment.tbill, treasurer, 2000n * UNIT);
+    return send("navline-treasurer", line, "deposit", [addr(treasurer), i128(2000n * UNIT)]);
+  }
+  if (name === "draw") {
+    return send("navline-treasurer", line, "draw", [addr(treasurer), i128(100n * UNIT)]);
+  }
+  if (name === "repay") {
+    const pos = await simulate(line, "get_position", [addr(treasurer)]);
+    if (BigInt(pos.debt) === 0n) throw new Error("Nothing to repay");
+    await ensureBalance(deployment.dusd, treasurer, BigInt(pos.debt));
+    return send("navline-treasurer", line, "repay", [addr(treasurer), nativeToScVal(BigInt(pos.debt), { type: "i128" })]);
+  }
+  if (name === "withdraw") {
+    const pos = await simulate(line, "get_position", [addr(treasurer)]);
+    if (BigInt(pos.collateral) === 0n) throw new Error("Nothing locked");
+    return send("navline-treasurer", line, "withdraw", [addr(treasurer), nativeToScVal(BigInt(pos.collateral), { type: "i128" })]);
+  }
+  if (name === "name-bookkeeper") {
+    return send("navline-treasurer", line, "set_bookkeeper", [
+      addr(treasurer),
+      addr(bookkeeper),
+      i128(200n * UNIT),
+    ]);
+  }
+  if (name === "bookkeeper-draw") {
+    return send("navline-bookkeeper", line, "draw_for", [
+      addr(bookkeeper),
+      addr(treasurer),
+      i128(200n * UNIT),
+    ]);
+  }
+  if (name === "bookkeeper-over-cap") {
+    return send("navline-bookkeeper", line, "draw_for", [
+      addr(bookkeeper),
+      addr(treasurer),
+      i128(UNIT),
+    ]);
+  }
+  if (name === "bookkeeper-unlock") {
+    // Signed by the bookkeeper, but aimed at the treasurer's locked tokens.
+    // The contract requires the treasurer's authorization, so this must fail.
+    return send("navline-bookkeeper", line, "withdraw", [addr(treasurer), i128(UNIT)]);
+  }
+  if (name === "republish") {
+    return send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
+  }
+  if (name === "break-price") {
+    const navHash = await send("navline-admin", deployment.nav, "set_nav", [i128(100n * UNIT)]);
+    const checkHash = await send("navline-treasurer", line, "note_price_check", []);
+    let drawError = null;
+    try {
+      await send("navline-treasurer", line, "draw", [addr(treasurer), i128(10n * UNIT)]);
+    } catch (err) {
+      drawError = err.message;
+    }
+    return { navHash, checkHash, drawRejected: Boolean(drawError), drawError };
+  }
+  if (name === "record-check") {
+    return send("navline-treasurer", line, "note_price_check", []);
+  }
+  throw new Error("Unknown action");
+}
+
+function json(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+createServer(async (req, res) => {
+  try {
+    if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
+      const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(page);
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/state") {
+      if (!existsSync(join(root, "deployments/testnet.json"))) {
+        json(res, 500, { error: "Run scripts/demo.sh first" });
+        return;
+      }
+      json(res, 200, await readState());
+      return;
+    }
+    if (req.method === "POST" && req.url?.startsWith("/api/")) {
+      const name = req.url.slice("/api/".length);
+      const result = await act(name);
+      json(res, 200, { ok: true, result, state: await readState() });
+      return;
+    }
+    json(res, 404, { error: "Not found" });
+  } catch (err) {
+    json(res, err.rejected ? 409 : 500, {
+      ok: false,
+      error: err.message,
+      hash: err.hash || null,
+      state: await readState().catch(() => null),
+    });
+  }
+}).listen(4173, "0.0.0.0", () => {
+  console.log("NavLine desk on http://127.0.0.1:4173");
+});
