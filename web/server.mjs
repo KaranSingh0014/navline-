@@ -362,7 +362,12 @@ createServer(async (req, res) => {
     if (req.method === "GET" && req.url?.startsWith("/api/position")) {
       const addressValue = new URL(req.url, "http://127.0.0.1").searchParams.get("address") || "";
       if (!/^G[A-Z2-7]{55}$/.test(addressValue)) {
-        json(res, 400, { error: "Enter a Stellar public address that starts with G." });
+        const error = !addressValue
+          ? "Paste a Stellar address that starts with G."
+          : addressValue.length !== 56
+            ? "A Stellar address is 56 characters. This one has " + addressValue.length + "."
+            : "Enter a Stellar public address that starts with G.";
+        json(res, 400, { error });
         return;
       }
       const position = await simulate(deployment.navline, "get_position", [addr(addressValue)]);

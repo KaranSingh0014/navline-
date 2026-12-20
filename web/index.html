@@ -370,7 +370,7 @@
           <button class="act orange" id="wallet-check" type="button" data-wallet="check">Check</button>
           <button class="ghost" id="wallet-connect" type="button">Connect wallet</button>
         </div>
-        <p class="fine">Connect wallet asks Freighter, now called Varial, for this Stellar address. Switch that wallet to Testnet first. The demo desk buttons still sign with the testnet treasurer key until a wallet is connected.</p>
+        <p class="fine">Connect wallet asks Freighter for the address. If Freighter is not in this browser, Connect wallet reads the address pasted above. A Stellar address is 56 characters and starts with G.</p>
         <div id="wallet-result" class="note">No address checked yet.</div>
       </div>
     </section>
@@ -712,9 +712,22 @@
     const walletInput = document.getElementById("wallet-address");
     const walletResult = document.getElementById("wallet-result");
 
+    function addressProblem(value) {
+      if (!value) return "Paste a Stellar address that starts with G.";
+      if (!value.startsWith("G")) return "A Stellar address starts with G.";
+      if (value.length !== 56) return "A Stellar address is 56 characters. This one has " + value.length + ".";
+      if (!/^G[A-Z2-7]{55}$/.test(value)) return "That Stellar address has characters that are not allowed.";
+      return "";
+    }
+
     async function checkWallet(address) {
       const value = (address || walletInput.value || "").trim();
       walletInput.value = value;
+      const problem = addressProblem(value);
+      if (problem) {
+        walletResult.textContent = problem;
+        return;
+      }
       walletResult.textContent = "Reading the line…";
       try {
         const res = await fetch("/api/position?address=" + encodeURIComponent(value));
@@ -745,22 +758,36 @@
       }
     }
 
+    async function connectWithoutWallet() {
+      const pasted = (walletInput.value || "").trim();
+      if (!pasted) {
+        showWalletNote('Freighter is not installed in this browser. Paste a 56-character Stellar address and press Connect wallet, or install <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a>.');
+        return;
+      }
+      await checkWallet(pasted);
+      if (!addressProblem(pasted)) {
+        showWalletNote("Freighter is not installed in this browser, so the desk read the pasted address. Nothing was signed.");
+      }
+    }
+
     async function connectWallet() {
       const top = document.getElementById("connect-top");
       const side = document.getElementById("wallet-connect");
       top.disabled = true;
       side.disabled = true;
       top.textContent = "Connecting…";
+      side.textContent = "Connecting…";
+      walletResult.textContent = "Looking for Freighter…";
       go(slides.findIndex((slide) => slide.id === "wallet"));
       try {
         const freighter = walletApi();
         if (!freighter?.isConnected || !freighter?.requestAccess) {
-          showWalletNote('Freighter is not available in this browser. Install <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a>, switch it to Testnet, then press Connect wallet again. You can also paste a Stellar address and press Check.');
+          await connectWithoutWallet();
           return;
         }
         const installed = await withTimeout(freighter.isConnected(), 4000, "Freighter did not answer. Unlock the wallet, switch it to Testnet, and try again.");
         if (walletError(installed, "") || !installed?.isConnected) {
-          showWalletNote('Freighter is not installed in this browser. Install <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a>, switch it to Testnet, then press Connect wallet again. You can also paste a Stellar address and press Check.');
+          await connectWithoutWallet();
           return;
         }
         const access = await withTimeout(freighter.requestAccess(), 30000, "Freighter did not finish the connection. Unlock the wallet and try again.");
@@ -789,7 +816,10 @@
       } finally {
         top.disabled = false;
         side.disabled = false;
-        if (!connectedAddress) top.textContent = "Connect wallet";
+        if (!connectedAddress) {
+          top.textContent = "Connect wallet";
+          side.textContent = "Connect wallet";
+        }
       }
     }
 
