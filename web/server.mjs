@@ -234,7 +234,7 @@ function json(res, status, body) {
 
 createServer(async (req, res) => {
   try {
-    if (req.method === "GET" && (req.url === "/" || req.url === "/index.html")) {
+    if (req.method === "GET" && (req.url === "/" || req.url === "/index.html" || req.url?.startsWith("/?"))) {
       const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(page);
@@ -246,6 +246,26 @@ createServer(async (req, res) => {
         return;
       }
       json(res, 200, await readState());
+      return;
+    }
+    if (req.method === "GET" && req.url?.startsWith("/api/position")) {
+      const addressValue = new URL(req.url, "http://127.0.0.1").searchParams.get("address") || "";
+      if (!/^G[A-Z2-7]{55}$/.test(addressValue)) {
+        json(res, 400, { error: "Enter a Stellar public address that starts with G." });
+        return;
+      }
+      const position = await simulate(deployment.navline, "get_position", [addr(addressValue)]);
+      const maxDraw = await simulate(deployment.navline, "max_draw", [addr(addressValue)]);
+      const desk = await simulate(deployment.navline, "get_desk", [addr(addressValue)]);
+      json(res, 200, {
+        address: addressValue,
+        locked: units(position.collateral),
+        debt: units(position.debt),
+        maxDraw: units(maxDraw),
+        bookkeeper: desk?.bookkeeper || null,
+        dailyCap: desk ? units(desk.daily_cap) : null,
+        drawnToday: desk ? units(desk.drawn_today) : null,
+      });
       return;
     }
     if (req.method === "POST" && req.url?.startsWith("/api/")) {
