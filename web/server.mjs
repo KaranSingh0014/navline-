@@ -232,12 +232,123 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 200_000) reject(new Error("Request too large"));
+    });
+    req.on("end", () => {
+      try {
+        resolve(data ? JSON.parse(data) : {});
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function requireAddress(value) {
+  if (!/^G[A-Z2-7]{55}$/.test(value || "")) {
+    const err = new Error("Connect a Stellar wallet address that starts with G.");
+    err.rejected = true;
+    throw err;
+  }
+  return value;
+}
+
+async function ensureAccount(publicKey) {
+  try {
+    await server.getAccount(publicKey);
+  } catch {
+    const funded = await fetch("https://friendbot.stellar.org/?addr=" + publicKey);
+    if (!funded.ok) throw new Error("Could not fund this testnet account with XLM for fees.");
+    await server.getAccount(publicKey);
+  }
+}
+
+async function prepare(action, user) {
+  await ensureAccount(user);
+  const line = deployment.navline;
+  let contractId = line;
+  let method = action;
+  let args = [];
+  if (action === "deposit") {
+    await ensureBalance(deployment.tbill, user, 2000n * UNIT);
+    args = [addr(user), i128(2000n * UNIT)];
+  } else if (action === "draw") {
+    args = [addr(user), i128(100n * UNIT)];
+  } else if (action === "repay") {
+    const pos = await simulate(line, "get_position", [addr(user)]);
+    if (BigInt(pos.debt) === 0n) throw new Error("Nothing to repay");
+    await ensureBalance(deployment.dusd, user, BigInt(pos.debt));
+    args = [addr(user), nativeToScVal(BigInt(pos.debt), { type: "i128" })];
+  } else if (action === "withdraw") {
+    const pos = await simulate(line, "get_position", [addr(user)]);
+    if (BigInt(pos.collateral) === 0n) throw new Error("Nothing locked");
+    args = [addr(user), nativeToScVal(BigInt(pos.collateral), { type: "i128" })];
+  } else if (action === "name-bookkeeper") {
+    method = "set_bookkeeper";
+    args = [addr(user), addr(address("navline-bookkeeper")), i128(200n * UNIT)];
+  } else if (action === "record-check") {
+    method = "note_price_check";
+  } else {
+    throw new Error("This action stays on the demo keys.");
+  }
+  const account = await server.getAccount(user);
+  const tx = new TransactionBuilder(account, {
+    fee: "1000000",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(new Contract(contractId).call(method, ...args))
+    .setTimeout(60)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    const err = new Error(sim.error);
+    err.rejected = true;
+    throw err;
+  }
+  return {
+    xdr: rpc.assembleTransaction(tx, sim).build().toXDR(),
+    networkPassphrase: Networks.TESTNET,
+  };
+}
+
+async function submit(signedXdr) {
+  const tx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") {
+    throw new Error(sent.errorResult?.toString?.() || "submit failed");
+  }
+  let got = await server.getTransaction(sent.hash);
+  for (let i = 0; i < 45 && got.status === "NOT_FOUND"; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    got = await server.getTransaction(sent.hash);
+  }
+  if (got.status !== "SUCCESS") {
+    const err = new Error(`transaction ${sent.hash} ended ${got.status}`);
+    err.hash = sent.hash;
+    err.rejected = true;
+    throw err;
+  }
+  return sent.hash;
+}
+
 createServer(async (req, res) => {
   try {
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html" || req.url?.startsWith("/?"))) {
       const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"));
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(page);
+      return;
+    }
+    if (req.method === "GET" && req.url === "/vendor/varial-sdk.min.js") {
+      const sdk = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "vendor/varial-sdk.min.js"));
+      res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      res.end(sdk);
       return;
     }
     if (req.method === "GET" && req.url === "/api/state") {
@@ -266,6 +377,19 @@ createServer(async (req, res) => {
         dailyCap: desk ? units(desk.daily_cap) : null,
         drawnToday: desk ? units(desk.drawn_today) : null,
       });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/prepare") {
+      const body = await readJson(req);
+      const user = requireAddress(body.address);
+      json(res, 200, await prepare(body.action, user));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/submit") {
+      const body = await readJson(req);
+      if (!body.signedXdr) throw new Error("Missing signed transaction");
+      const hash = await submit(body.signedXdr);
+      json(res, 200, { ok: true, result: hash, state: await readState() });
       return;
     }
     if (req.method === "POST" && req.url?.startsWith("/api/")) {

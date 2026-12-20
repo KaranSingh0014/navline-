@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="/vendor/varial-sdk.min.js"></script>
   <style>
     :root {
       --bg: #070707;
@@ -28,6 +29,7 @@
       min-height: 100vh;
     }
     a { color: inherit; text-decoration: none; }
+    #wallet-result a { color: var(--orange); text-decoration: underline; }
     button, input { font: inherit; }
     .nav-wrap {
       position: sticky; top: 0; z-index: 20;
@@ -242,7 +244,7 @@
     <section class="page" id="desk" data-name="Desk">
       <p class="kicker">Treasurer desk</p>
       <h2>The owner<br />holds the keys.</h2>
-      <p class="lede">Lock tBILL, draw dUSD, repay, and unlock. These demo buttons sign with the testnet treasurer key held by this desk.</p>
+      <p class="lede" id="desk-copy">Lock tBILL, draw dUSD, repay, and unlock. Connect Freighter and these buttons ask that wallet to sign. Until then, the demo buttons sign with the testnet treasurer key held by this desk.</p>
       <div class="split">
         <div class="panel">
           <div class="figures">
@@ -368,7 +370,7 @@
           <button class="act orange" id="wallet-check" type="button" data-wallet="check">Check</button>
           <button class="ghost" id="wallet-connect" type="button">Connect wallet</button>
         </div>
-        <p class="fine">Connecting uses Freighter when that extension is installed. The demo desk buttons still sign with the testnet treasurer key.</p>
+        <p class="fine">Connect wallet asks Freighter, now called Varial, for this Stellar address. Switch that wallet to Testnet first. The demo desk buttons still sign with the testnet treasurer key until a wallet is connected.</p>
         <div id="wallet-result" class="note">No address checked yet.</div>
       </div>
     </section>
@@ -399,6 +401,8 @@
     const menu = document.getElementById("menu");
     const log = document.getElementById("log");
     const buttons = [...document.querySelectorAll("button.act[data-act]")];
+    const ownerActions = new Set(["deposit", "draw", "repay", "withdraw", "name-bookkeeper", "record-check"]);
+    let connectedAddress = "";
     let index = 0;
     let pricesAgree = true;
     let roomShare = 0;
@@ -601,10 +605,65 @@
       show(body);
     }
 
+    function walletApi() {
+      return window.freighterApi || window.freighter || null;
+    }
+
+    function withTimeout(promise, ms, message) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
+      ]);
+    }
+
+    function walletError(result, fallback) {
+      if (!result) return fallback;
+      if (typeof result.error === "string") return result.error;
+      if (result.error?.message) return result.error.message;
+      return "";
+    }
+
+    async function signWithWallet(xdr) {
+      const freighter = walletApi();
+      if (!freighter?.signTransaction) throw new Error("This wallet cannot sign the transaction.");
+      const signed = await freighter.signTransaction(xdr, {
+        network: "TESTNET",
+        networkPassphrase: "Test SDF Network ; September 2015",
+        address: connectedAddress,
+      });
+      if (typeof signed === "string") return signed;
+      const failed = walletError(signed, "");
+      if (failed) throw new Error(failed);
+      return signed?.signedTxXdr || signed?.signedTransaction || "";
+    }
+
     async function run(name) {
       buttons.forEach((b) => b.disabled = true);
-      log.textContent = "Sending to Stellar testnet…";
+      log.textContent = connectedAddress && ownerActions.has(name)
+        ? "Waiting for the connected wallet to sign…"
+        : "Sending to Stellar testnet…";
       try {
+        if (connectedAddress && ownerActions.has(name)) {
+          const prepared = await fetch("/api/prepare", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: name, address: connectedAddress }),
+          });
+          const ready = await prepared.json();
+          if (!prepared.ok) throw new Error(ready.error || "Could not prepare the transaction");
+          const signedXdr = await signWithWallet(ready.xdr);
+          if (!signedXdr) throw new Error("The wallet did not return a signed transaction.");
+          const submitted = await fetch("/api/submit", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ signedXdr }),
+          });
+          const body = await submitted.json();
+          show(body.state);
+          if (!submitted.ok) log.textContent = explain(name, body.error || "");
+          else log.textContent = "Confirmed with the connected wallet.\nTx: " + body.result;
+          return;
+        }
         const res = await fetch("/api/" + name, { method: "POST" });
         const body = await res.json();
         show(body.state);
@@ -673,33 +732,64 @@
       }
     }
 
-    async function connectWallet() {
-      const freighter = window.freighterApi || window.freighter;
-      if (!freighter) {
-        const note = "Freighter is not installed in this browser. Paste a Stellar address and press Check, or install Freighter to connect.";
-        if (walletResult.querySelector(".figures")) {
-          let noteEl = walletResult.querySelector("[data-wallet-note]");
-          if (!noteEl) {
-            walletResult.insertAdjacentHTML("beforeend", `<p class="fine" data-wallet-note></p>`);
-            noteEl = walletResult.querySelector("[data-wallet-note]");
-          }
-          noteEl.textContent = note;
-        } else {
-          walletResult.textContent = note;
+    function showWalletNote(note) {
+      if (walletResult.querySelector(".figures")) {
+        let noteEl = walletResult.querySelector("[data-wallet-note]");
+        if (!noteEl) {
+          walletResult.insertAdjacentHTML("beforeend", `<p class="fine" data-wallet-note></p>`);
+          noteEl = walletResult.querySelector("[data-wallet-note]");
         }
-        go(slides.findIndex((slide) => slide.id === "wallet"));
-        return;
+        noteEl.innerHTML = note;
+      } else {
+        walletResult.innerHTML = note;
       }
+    }
+
+    async function connectWallet() {
+      const top = document.getElementById("connect-top");
+      const side = document.getElementById("wallet-connect");
+      top.disabled = true;
+      side.disabled = true;
+      top.textContent = "Connecting…";
+      go(slides.findIndex((slide) => slide.id === "wallet"));
       try {
-        if (freighter.requestAccess) await freighter.requestAccess();
-        const got = freighter.getAddress ? await freighter.getAddress() : null;
-        const address = typeof got === "string" ? got : got?.address;
+        const freighter = walletApi();
+        if (!freighter?.isConnected || !freighter?.requestAccess) {
+          showWalletNote('Freighter is not available in this browser. Install <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a>, switch it to Testnet, then press Connect wallet again. You can also paste a Stellar address and press Check.');
+          return;
+        }
+        const installed = await withTimeout(freighter.isConnected(), 4000, "Freighter did not answer. Unlock the wallet, switch it to Testnet, and try again.");
+        if (walletError(installed, "") || !installed?.isConnected) {
+          showWalletNote('Freighter is not installed in this browser. Install <a href="https://www.freighter.app/" target="_blank" rel="noreferrer">Freighter</a>, switch it to Testnet, then press Connect wallet again. You can also paste a Stellar address and press Check.');
+          return;
+        }
+        const access = await withTimeout(freighter.requestAccess(), 30000, "Freighter did not finish the connection. Unlock the wallet and try again.");
+        const accessError = walletError(access, "");
+        if (accessError) throw new Error(accessError);
+        const address = typeof access === "string" ? access : access?.address;
         if (!address) throw new Error("Freighter did not return an address.");
-        document.getElementById("connect-top").textContent = address.slice(0, 4) + "…" + address.slice(-4);
-        go(slides.findIndex((slide) => slide.id === "wallet"));
+        if (freighter.getNetwork) {
+          const network = await freighter.getNetwork();
+          const networkName = network?.network || "";
+          const passphrase = network?.networkPassphrase || "";
+          if (networkName && networkName !== "TESTNET" && passphrase !== "Test SDF Network ; September 2015") {
+            throw new Error("Switch Freighter to Testnet, then connect again.");
+          }
+        }
+        connectedAddress = address;
+        top.textContent = address.slice(0, 4) + "…" + address.slice(-4);
+        side.textContent = "Connected";
+        document.getElementById("desk-copy").textContent = "Lock tBILL, draw dUSD, repay, and unlock. These buttons ask the connected wallet to sign.";
         await checkWallet(address);
       } catch (err) {
-        walletResult.textContent = err.message || "Wallet connection was refused.";
+        connectedAddress = "";
+        top.textContent = "Connect wallet";
+        side.textContent = "Connect wallet";
+        showWalletNote(err.message || "Wallet connection was refused.");
+      } finally {
+        top.disabled = false;
+        side.disabled = false;
+        if (!connectedAddress) top.textContent = "Connect wallet";
       }
     }
 

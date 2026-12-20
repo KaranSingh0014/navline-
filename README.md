@@ -38,7 +38,7 @@ On that page:
 - **Republish fund value 1.00** if the published value is older than 7 days.
 - **Break the price** publishes 100, writes the rejection on chain, and the next draw fails.
 
-The page signs with local Stellar CLI keys named `navline-admin`, `navline-treasurer`, `navline-lender`, and `navline-bookkeeper`. Those keys are testnet only and are not stored in this repo.
+Connect wallet asks Freighter, now called Varial, for a Stellar Testnet address. Until a wallet is connected, the page signs with local Stellar CLI keys named `navline-admin`, `navline-treasurer`, `navline-lender`, and `navline-bookkeeper`. Those keys are testnet only and are not stored in this repo.
 
 Contract tests:
 
