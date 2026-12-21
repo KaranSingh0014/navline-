@@ -380,6 +380,12 @@ export async function handleRequest(req, res) {
       res.end(sdk);
       return;
     }
+    if (req.method === "GET" && (req.url === "/logo.png" || req.url === "/favicon.png")) {
+      const file = readFileSync(join(dirname(fileURLToPath(import.meta.url)), req.url.slice(1)));
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" });
+      res.end(file);
+      return;
+    }
     if (req.method === "GET" && req.url === "/api/state") {
       if (!existsSync(join(root, "deployments/testnet.json"))) {
         json(res, 500, { error: "Run scripts/demo.sh first" });

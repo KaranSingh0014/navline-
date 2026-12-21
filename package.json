@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node web/server.mjs",
-    "build": "mkdir -p public/vendor && cp web/index.html public/index.html && cp web/vendor/varial-sdk.min.js public/vendor/varial-sdk.min.js"
+    "build": "mkdir -p public/vendor && cp web/index.html public/index.html && cp web/vendor/varial-sdk.min.js public/vendor/varial-sdk.min.js && cp web/logo.png public/logo.png && cp web/favicon.png public/favicon.png"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"
