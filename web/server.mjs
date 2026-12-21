@@ -19,11 +19,22 @@ const deployment = JSON.parse(readFileSync(join(root, "deployments/testnet.json"
 const UNIT = 10_000_000n;
 const server = new rpc.Server(deployment.rpc);
 
+const ENV_SECRETS = {
+  "navline-admin": "NAVLINE_ADMIN_SECRET",
+  "navline-treasurer": "NAVLINE_TREASURER_SECRET",
+  "navline-bookkeeper": "NAVLINE_BOOKKEEPER_SECRET",
+  "navline-lender": "NAVLINE_LENDER_SECRET",
+};
+
 function secret(name) {
+  const fromEnv = process.env[ENV_SECRETS[name]];
+  if (fromEnv && fromEnv.trim()) return fromEnv.trim();
   return execFileSync("stellar", ["keys", "secret", name], { encoding: "utf8" }).trim();
 }
 
 function address(name) {
+  const fromEnv = process.env[ENV_SECRETS[name]];
+  if (fromEnv && fromEnv.trim()) return Keypair.fromSecret(fromEnv.trim()).publicKey();
   return execFileSync("stellar", ["keys", "address", name], { encoding: "utf8" }).trim();
 }
 
@@ -233,6 +244,14 @@ function json(res, status, body) {
 }
 
 function readJson(req) {
+  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  if (typeof req.body === "string") {
+    try {
+      return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+    } catch {
+      return Promise.reject(new Error("Invalid JSON"));
+    }
+  }
   return new Promise((resolve, reject) => {
     let data = "";
     req.on("data", (chunk) => {
@@ -248,6 +267,15 @@ function readJson(req) {
     });
     req.on("error", reject);
   });
+}
+
+function requestPath(req) {
+  const raw = req.url || "/";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    const parsed = new URL(raw);
+    return parsed.pathname + parsed.search;
+  }
+  return raw;
 }
 
 function requireAddress(value) {
@@ -337,7 +365,8 @@ async function submit(signedXdr) {
   return sent.hash;
 }
 
-createServer(async (req, res) => {
+export async function handleRequest(req, res) {
+  req.url = requestPath(req);
   try {
     if (req.method === "GET" && (req.url === "/" || req.url === "/index.html" || req.url?.startsWith("/?"))) {
       const page = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.html"));
@@ -412,6 +441,11 @@ createServer(async (req, res) => {
       state: await readState().catch(() => null),
     });
   }
-}).listen(4173, "0.0.0.0", () => {
-  console.log("NavLine desk on http://127.0.0.1:4173");
-});
+}
+
+const startedDirectly = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+if (startedDirectly) {
+  createServer(handleRequest).listen(4173, "0.0.0.0", () => {
+    console.log("NavLine desk on http://127.0.0.1:4173");
+  });
+}
