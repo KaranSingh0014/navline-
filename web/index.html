@@ -656,6 +656,49 @@
       return signed?.signedTxXdr || signed?.signedTransaction || "";
     }
 
+    async function readBody(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error("The desk did not finish in time. Reload the page and try again.");
+      }
+    }
+
+    async function proveBadPrice() {
+      const lines = [];
+      log.textContent = "Publishing fund value 100…";
+      let res = await fetch("/api/break-bad", { method: "POST" });
+      let body = await readBody(res);
+      show(body.state);
+      if (!res.ok) throw new Error(body.error || "Could not publish the bad fund value.");
+      lines.push("Published fund value set to 100.", "NAV tx: " + body.result);
+
+      log.textContent = "Writing the rejection on chain…";
+      res = await fetch("/api/break-check", { method: "POST" });
+      body = await readBody(res);
+      show(body.state);
+      if (!res.ok) throw new Error(body.error || "Could not write the price check.");
+      lines.push("Price check tx: " + body.result);
+
+      log.textContent = "Trying the next draw…";
+      res = await fetch("/api/break-draw", { method: "POST" });
+      body = await readBody(res);
+      show(body.state);
+      if (res.ok) throw new Error("The draw was not refused.");
+      lines.push("The next draw was refused because the published value and the live dollar price do not agree.");
+
+      log.textContent = "Restoring fund value 1.00…";
+      res = await fetch("/api/break-restore", { method: "POST" });
+      body = await readBody(res);
+      show(body.state);
+      if (!res.ok) throw new Error(body.error || "Could not restore the fund value.");
+      lines.push("Fund value restored to 1.00. Restore tx: " + body.result.restoreHash);
+      lines.push("Accepted check tx: " + body.result.acceptedHash);
+      go(2);
+      log.textContent = lines.join("\n");
+    }
+
     async function run(name) {
       buttons.forEach((b) => b.disabled = true);
       log.textContent = connectedAddress && ownerActions.has(name)
@@ -668,7 +711,7 @@
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ action: name, address: connectedAddress }),
           });
-          const ready = await prepared.json();
+          const ready = await readBody(prepared);
           if (!prepared.ok) throw new Error(ready.error || "Could not prepare the transaction");
           const signedXdr = await signWithWallet(ready.xdr);
           if (!signedXdr) throw new Error("The wallet did not return a signed transaction.");
@@ -677,14 +720,18 @@
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ signedXdr }),
           });
-          const body = await submitted.json();
+          const body = await readBody(submitted);
           show(body.state);
           if (!submitted.ok) log.textContent = explain(name, body.error || "");
           else log.textContent = "Confirmed with the connected wallet.\nTx: " + body.result;
           return;
         }
+        if (name === "break-price") {
+          await proveBadPrice();
+          return;
+        }
         const res = await fetch("/api/" + name, { method: "POST" });
-        const body = await res.json();
+        const body = await readBody(res);
         show(body.state);
         if (name === "break-price" && body.result) {
           go(2);

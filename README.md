@@ -96,10 +96,10 @@ Recorded 21 December 2026. The published value was set to 100, the rejection was
 
 | Step | Hash |
 | --- | --- |
-| Publish fund value 100 | `f01e601e55218c432e66d371f162b6accc342458db5b59962a2ba9bdc0823736` |
-| Price check rejected | `7cfc4245da23e2e39bf9d927e006c067f3fb1e4e0af5f74a27a7424941ffe861` |
-| Restore fund value 1.00 | `9e5b15f96883d50a20a29fcd1fe314b8fda23e63cb03c020c1220dae21c92e23` |
-| Price check accepted | `f72abbf93487cbc598910f53201880dab49e1df9e1649bb552e24f8da0237464` |
+| Publish fund value 100 | `e1d16106c078a9049ba9134c6005c802a7724832d3d22a55fafe00a5be21a04c` |
+| Price check rejected | `afc3581e219021735fce950f213fc743359e8ab48cf7358d7ed3d3ccebec861a` |
+| Restore fund value 1.00 | `5cc9567f89714751dff5f0fbaad4bd3e06b99ba48b8da6a80a058cdc68f1395e` |
+| Price check accepted | `6e43d646c45d1ae3a9e5edf5d636cbc1b0162185126a8e44070c73dd3bb1f039` |
 
 The refused draw did not leave a successful transaction hash. Debt stayed 100.
 

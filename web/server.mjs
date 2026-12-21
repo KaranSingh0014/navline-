@@ -259,25 +259,37 @@ async function act(name) {
   if (name === "republish") {
     return send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
   }
+  if (name === "break-bad") {
+    return send("navline-admin", deployment.nav, "set_nav", [i128(100n * UNIT)]);
+  }
+  if (name === "break-check") {
+    return send("navline-treasurer", line, "note_price_check", []);
+  }
+  if (name === "break-draw") {
+    return send("navline-treasurer", line, "draw", [addr(treasurer), i128(10n * UNIT)]);
+  }
+  if (name === "break-restore") {
+    const restoreHash = await send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
+    const acceptedHash = await send("navline-treasurer", line, "note_price_check", []);
+    return { restoreHash, acceptedHash };
+  }
   if (name === "break-price") {
-    const navHash = await send("navline-admin", deployment.nav, "set_nav", [i128(100n * UNIT)]);
-    const checkHash = await send("navline-treasurer", line, "note_price_check", []);
+    const navHash = await act("break-bad");
+    const checkHash = await act("break-check");
     let drawError = null;
     try {
-      await send("navline-treasurer", line, "draw", [addr(treasurer), i128(10n * UNIT)]);
+      await act("break-draw");
     } catch (err) {
       drawError = err.message;
     }
-    // Leave the refusal on chain, then put the demo fund value back so the next judge can still draw.
-    const restoreHash = await send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
-    const acceptedHash = await send("navline-treasurer", line, "note_price_check", []);
+    const restored = await act("break-restore");
     return {
       navHash,
       checkHash,
       drawRejected: Boolean(drawError),
       drawError,
-      restoreHash,
-      acceptedHash,
+      restoreHash: restored.restoreHash,
+      acceptedHash: restored.acceptedHash,
     };
   }
   if (name === "record-check") {
