@@ -168,7 +168,7 @@
       max-width: 1180px; margin: 0 auto 8px; padding: 0 22px;
     }
     #log {
-      min-height: 52px; max-height: 92px; overflow: auto; white-space: pre-wrap;
+      min-height: 52px; max-height: 168px; overflow: auto; white-space: pre-wrap;
       background: rgba(16,16,16,0.94); border: 1px solid var(--line); border-radius: 16px;
       padding: 12px 14px; color: #ddd; font-size: 14px;
     }
@@ -697,6 +697,7 @@
       lines.push("Accepted check tx: " + body.result.acceptedHash);
       go(2);
       log.textContent = lines.join("\n");
+      log.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
     async function run(name) {
