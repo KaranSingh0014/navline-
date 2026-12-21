@@ -115,7 +115,41 @@ function units(value) {
   return Number(value) / 1e7;
 }
 
+const NAV_MAX_AGE = 604800;
+const NAV_REFRESH_AGE = 2 * 86400;
+let keepingOpen = null;
+
+function nearPar(price) {
+  return price !== null && price >= 0.98 && price <= 1.02;
+}
+
+async function keepOpen() {
+  if (!keysReady()) return;
+  if (keepingOpen) return keepingOpen;
+  keepingOpen = (async () => {
+    const nav = await simulate(deployment.nav, "last_nav", []);
+    const quote = await simulate(deployment.navline, "quote", []);
+    const now = quote ? Number(quote.checked_at) : Math.floor(Date.now() / 1000);
+    const published = nav ? units(nav.price) : null;
+    const age = nav ? now - Number(nav.timestamp) : NAV_MAX_AGE + 1;
+    // Refresh only a normal demo value. A published 100 is the break-price test and must stay visible.
+    if (nearPar(published) && age > NAV_REFRESH_AGE) {
+      await send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
+    }
+    const freshQuote = await simulate(deployment.navline, "quote", []);
+    const last = await simulate(deployment.navline, "last_check", []);
+    const lastAge = last ? now - Number(last.checked_at) : NAV_MAX_AGE + 1;
+    if (freshQuote?.accepted && (!last || !last.accepted || lastAge > 86400)) {
+      await send("navline-treasurer", deployment.navline, "note_price_check", []);
+    }
+  })().finally(() => {
+    keepingOpen = null;
+  });
+  return keepingOpen;
+}
+
 async function readState() {
+  await keepOpen().catch(() => {});
   const treasurer = keysReady() ? address("navline-treasurer") : null;
   const quote = await simulate(deployment.navline, "quote", []);
   const last = await simulate(deployment.navline, "last_check", []);
@@ -140,6 +174,8 @@ async function readState() {
     liquidity: units(liquidity),
     published: nav ? units(nav.price) : null,
     publishedAt: nav ? Number(nav.timestamp) : null,
+    publishedAge: nav && quote ? Math.max(0, Number(quote.checked_at) - Number(nav.timestamp)) : null,
+    navMaxAge: NAV_MAX_AGE,
     live: quote ? units(quote.oracle) : null,
     deviationBps: quote ? Number(quote.deviation_bps) : null,
     pricesAgree: Boolean(quote?.accepted),
@@ -157,7 +193,9 @@ async function readState() {
       ? {
           bookkeeper: desk.bookkeeper,
           dailyCap: units(desk.daily_cap),
-          drawnToday: units(desk.drawn_today),
+          drawnToday: quote && Number(desk.day) !== Math.floor(Number(quote.checked_at) / 86400)
+            ? 0
+            : units(desk.drawn_today),
         }
       : null,
   };
@@ -230,7 +268,17 @@ async function act(name) {
     } catch (err) {
       drawError = err.message;
     }
-    return { navHash, checkHash, drawRejected: Boolean(drawError), drawError };
+    // Leave the refusal on chain, then put the demo fund value back so the next judge can still draw.
+    const restoreHash = await send("navline-admin", deployment.nav, "set_nav", [i128(UNIT)]);
+    const acceptedHash = await send("navline-treasurer", line, "note_price_check", []);
+    return {
+      navHash,
+      checkHash,
+      drawRejected: Boolean(drawError),
+      drawError,
+      restoreHash,
+      acceptedHash,
+    };
   }
   if (name === "record-check") {
     return send("navline-treasurer", line, "note_price_check", []);
@@ -415,7 +463,9 @@ export async function handleRequest(req, res) {
         maxDraw: units(maxDraw),
         bookkeeper: desk?.bookkeeper || null,
         dailyCap: desk ? units(desk.daily_cap) : null,
-        drawnToday: desk ? units(desk.drawn_today) : null,
+        drawnToday: desk
+          ? (Number(desk.day) !== Math.floor(Date.now() / 1000 / 86400) ? 0 : units(desk.drawn_today))
+          : null,
       });
       return;
     }

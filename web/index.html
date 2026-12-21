@@ -277,6 +277,7 @@
       <p class="kicker">Price check</p>
       <h2>Two prices.<br /><em>One gate.</em></h2>
       <p class="lede" id="check">No price check has been written on chain yet.</p>
+      <p class="fine" id="nav-age">The published fund value must be newer than 7 days.</p>
       <div class="stats">
         <div class="stat"><span>Published fund value</span><strong id="nav">—</strong></div>
         <div class="stat"><span>Live USDC price</span><strong id="live">—</strong></div>
@@ -291,9 +292,10 @@
           <path d="M320 170 V108" />
           <path d="M500 170 V78" />
         </svg>
-        <div class="figures">
+        <div class="figures" style="grid-template-columns: repeat(4, 1fr);">
           <div class="fig"><span>Prices agree</span><strong id="agree">—</strong></div>
           <div class="fig"><span>Last on-chain check</span><strong id="last">—</strong></div>
+          <div class="fig"><span>Fund value age</span><strong id="age">—</strong></div>
           <div class="fig"><span>Pool liquidity</span><strong id="liq">—</strong></div>
         </div>
         <div class="reject" id="reject">
@@ -302,10 +304,10 @@
         </div>
         <div class="row">
           <button class="act secondary" data-act="republish">Republish fund value 1.00</button>
-          <button class="act danger" data-act="break-price">Break the price</button>
+          <button class="act danger" data-act="break-price">Prove a bad price is refused</button>
           <button class="act secondary" data-act="record-check">Write the price check on chain</button>
         </div>
-        <p class="note">The published value is set by this demo. The live dollar price is Reflector’s testnet USDC feed. Oracle asset: USDC.</p>
+        <p class="note">The published value is set by this demo. The live dollar price is Reflector’s testnet USDC feed. Oracle asset: USDC. Prove a bad price publishes 100, records the rejection, refuses the next draw, then restores 1.00 so the desk stays usable.</p>
       </div>
     </section>
 
@@ -376,7 +378,7 @@
     </section>
   </main>
 
-  <div class="dock"><div id="log">The desk is ready. Lock tokens, draw, or break the price to see a draw refused.</div></div>
+  <div class="dock"><div id="log">The desk is ready. Lock tokens, draw, or prove that a bad fund value is refused.</div></div>
 
   <footer>
     <div class="foot">
@@ -577,7 +579,21 @@
       agree.className = state.pricesAgree ? "agree" : "disagree";
       document.getElementById("phone-agree").textContent = state.pricesAgree ? "Prices agree" : "Draw refused";
       const last = state.lastCheck;
-      document.getElementById("last").textContent = last ? (last.accepted ? "Accepted" : "Rejected") : "—";
+      const lastStale = Boolean(last && last.accepted !== state.pricesAgree);
+      document.getElementById("last").textContent = last
+        ? (last.accepted ? "Accepted" : "Rejected") + (lastStale ? ", older" : "")
+        : "—";
+      const age = state.publishedAge;
+      document.getElementById("age").textContent = age == null
+        ? "—"
+        : age < 3600
+          ? Math.max(1, Math.round(age / 60)) + " min"
+          : age < 86400
+            ? Math.round(age / 3600) + " h"
+            : (age / 86400).toFixed(1) + " d";
+      document.getElementById("nav-age").textContent = age == null
+        ? "The published fund value must be newer than 7 days."
+        : `Published fund value is ${document.getElementById("age").textContent} old. A draw needs it newer than 7 days.`;
       const pill = document.getElementById("pill");
       pill.innerHTML = `<span class="dot"></span> ${state.pricesAgree ? "Prices agree" : "Draw refused"}`;
       pill.classList.toggle("bad", !state.pricesAgree);
@@ -592,9 +608,12 @@
       document.getElementById("check").textContent = state.pricesAgree
         ? `The prices agree. Published ${n(state.published)}, live USDC ${n(state.live)}. A draw can go through.`
         : `The prices disagree. Published ${n(state.published)}, live USDC ${n(state.live)}. Draws are closed.`;
-      if (last && !last.accepted) {
+      if (last && !last.accepted && !state.pricesAgree) {
         document.getElementById("reject-copy").textContent =
           `On-chain check rejected. Published ${n(last.published)}, live USDC ${n(last.live)}, deviation ${last.deviationBps} bps.`;
+      } else if (last && !last.accepted && state.pricesAgree) {
+        document.getElementById("check").textContent =
+          `The prices agree now. Published ${n(state.published)}, live USDC ${n(state.live)}. The last written check is an older rejection.`;
       }
     }
 
@@ -676,7 +695,9 @@
             body.result.drawRejected
               ? "The next draw was refused because the published value and the live dollar price do not agree."
               : "The draw was not refused.",
-          ].join("\n");
+            body.result.restoreHash ? "Fund value restored to 1.00. Restore tx: " + body.result.restoreHash : "",
+            body.result.acceptedHash ? "Accepted check tx: " + body.result.acceptedHash : "",
+          ].filter(Boolean).join("\n");
         } else if (!res.ok) {
           log.textContent = explain(name, body.error || "");
         } else {

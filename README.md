@@ -33,14 +33,23 @@ Then open http://127.0.0.1:4173
 
 The public desk is https://navline.vercel.app
 
-On that public desk, the demo buttons sign with the shared testnet demo keys. Anyone with the link can use those buttons.
+## For judges
 
-On that page:
+Open https://navline.vercel.app. The page reads the live testnet position. The demo buttons sign with shared testnet keys. Anyone with the link can use those buttons.
+
+1. Confirm the shop page shows locked tBILL, dollars drawn, and whether the two prices agree.
+2. On Prices, press **Prove a bad price is refused**. The desk publishes a fund value of 100, writes the rejection on chain, and the next draw fails. It then restores 1.00 and writes an accepted check, so the desk stays usable.
+3. On Keys, press **Bookkeeper tries 1 more** and **Bookkeeper tries to unlock**. Both must fail.
+4. Check a contract id or a transaction hash below on `https://stellar.expert/explorer/testnet`.
+
+If the published fund value is a normal demo value near 1.00 and older than 2 days, the public desk republishes 1.00. A published value of 100 is left in place, because that is the refusal test.
+
+On the local page:
 
 - Lock 2,000 tBILL, draw 100 dUSD, repay, unlock.
 - Name the bookkeeper, let them draw 200, then try one more dollar and try to unlock. Both of those must fail.
 - **Republish fund value 1.00** if the published value is older than 7 days.
-- **Break the price** publishes 100, writes the rejection on chain, and the next draw fails.
+- **Prove a bad price is refused** publishes 100, writes the rejection, refuses the draw, then restores 1.00.
 
 Connect wallet asks Freighter, now called Varial, for a Stellar Testnet address. Until a wallet is connected, the page signs with local Stellar CLI keys named `navline-admin`, `navline-treasurer`, `navline-lender`, and `navline-bookkeeper`. Those keys are testnet only and are not stored in this repo.
 
@@ -80,5 +89,18 @@ Recorded 20 December 2026.
 | Unlock | `e8e7ed53842c7cb296fec35992e22a01080a1a71a5d50d043bae260c0dc36b12` |
 
 The bookkeeper’s extra draw, the bookkeeper’s unlock, and the draw after the bad price were refused by the contract. A refused call does not leave a successful transaction hash.
+
+## Latest judge proof
+
+Recorded 21 December 2026. The published value was set to 100, the rejection was written, the next draw was refused, then the value was restored to 1.00.
+
+| Step | Hash |
+| --- | --- |
+| Publish fund value 100 | `f01e601e55218c432e66d371f162b6accc342458db5b59962a2ba9bdc0823736` |
+| Price check rejected | `7cfc4245da23e2e39bf9d927e006c067f3fb1e4e0af5f74a27a7424941ffe861` |
+| Restore fund value 1.00 | `9e5b15f96883d50a20a29fcd1fe314b8fda23e63cb03c020c1220dae21c92e23` |
+| Price check accepted | `f72abbf93487cbc598910f53201880dab49e1df9e1649bb552e24f8da0237464` |
+
+The refused draw did not leave a successful transaction hash. Debt stayed 100.
 
 Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`
