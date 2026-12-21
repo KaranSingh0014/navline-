@@ -30,7 +30,7 @@
       min-height: 100vh;
     }
     a { color: inherit; text-decoration: none; }
-    #wallet-result a { color: var(--orange); text-decoration: underline; }
+    #wallet-result a, .fine a { color: var(--orange); text-decoration: underline; }
     button, input { font: inherit; }
     .nav-wrap {
       position: sticky; top: 0; z-index: 20;
@@ -239,6 +239,11 @@
         <article class="card"><span>Gate</span><strong>Two prices</strong><p>Published value and the live dollar price must agree within 2 percent.</p></article>
         <article class="card"><span>Keys</span><strong>Owner holds them</strong><p>A bookkeeper can draw up to a daily cap and cannot unlock the tokens.</p></article>
       </div>
+      <div class="panel" style="margin-top:18px">
+        <span class="label">Judge path</span>
+        <p class="lede" style="margin-top:8px">Open Prices and press Prove a bad price is refused. The next draw must fail, then the fund value returns to 1.00. On Keys, Bookkeeper tries 1 more and Bookkeeper tries to unlock must both fail.</p>
+        <p class="fine" id="contract-links">NavLine contract CCM4L5MCMSCJ5MM4YGQ4P4BMKNB2W5CL3J4FB6UR6VBVMDALS26EB26N. Reflector USDC oracle CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63.</p>
+      </div>
     </section>
 
     <section class="page" id="desk" data-name="Desk">
@@ -308,6 +313,7 @@
           <button class="act secondary" data-act="record-check">Write the price check on chain</button>
         </div>
         <p class="note">The published value is set by this demo. The live dollar price is Reflector’s testnet USDC feed. Oracle asset: USDC. Prove a bad price publishes 100, records the rejection, refuses the next draw, then restores 1.00 so the desk stays usable.</p>
+        <p class="fine"><a href="https://stellar.expert/explorer/testnet/contract/CCM4L5MCMSCJ5MM4YGQ4P4BMKNB2W5CL3J4FB6UR6VBVMDALS26EB26N">NavLine contract</a> · <a href="https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63">Reflector oracle</a> · <a href="https://stellar.expert/explorer/testnet/contract/CC43MEQRW5MNFP67PED3YLMHOWHNXVCQ6IF42JEDIRI5MDAZXLGBN4UV">Published fund value</a></p>
       </div>
     </section>
 
@@ -356,6 +362,7 @@
         <button class="act secondary" data-act="bookkeeper-over-cap">Bookkeeper tries 1 more</button>
         <button class="act secondary" data-act="bookkeeper-unlock">Bookkeeper tries to unlock</button>
       </div>
+      <p class="note" id="cap-note">The bookkeeper can draw up to 200 dUSD in one UTC day.</p>
       <div class="cards" style="margin-top:22px">
         <article class="card"><span>Cap</span><strong data-stat="cap">—</strong><p>The bookkeeper’s daily limit, set by the owner.</p></article>
         <article class="card"><span>Drawn</span><strong data-stat="drawn">—</strong><p>Stand-in dollars already drawn today.</p></article>
@@ -574,6 +581,13 @@
       setStat("agree", state.pricesAgree ? "Yes" : "No");
       setStat("cap", state.desk ? n(state.desk.dailyCap) : "—");
       setStat("drawn", state.desk ? n(state.desk.drawnToday) : "—");
+      const capNote = document.getElementById("cap-note");
+      if (capNote && state.desk) {
+        const left = Math.max(0, Number(state.desk.dailyCap) - Number(state.desk.drawnToday));
+        capNote.textContent = left === 0
+          ? "Today’s bookkeeper cap of 200 is already used. Bookkeeper draws 200 must fail until the next UTC day. Bookkeeper tries 1 more must also fail."
+          : "The bookkeeper can still draw " + n(left) + " dUSD today. The daily cap is 200.";
+      }
       const agree = document.getElementById("agree");
       agree.textContent = state.pricesAgree ? "Yes" : "No";
       agree.className = state.pricesAgree ? "agree" : "disagree";
