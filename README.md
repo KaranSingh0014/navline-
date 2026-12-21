@@ -31,6 +31,10 @@ cd web && npm install && npm start
 
 Then open http://127.0.0.1:4173
 
+The public desk is https://navline.vercel.app
+
+On that public desk, the demo buttons sign with the shared testnet demo keys. Anyone with the link can use those buttons.
+
 On that page:
 
 - Lock 2,000 tBILL, draw 100 dUSD, repay, unlock.

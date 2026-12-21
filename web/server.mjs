@@ -271,11 +271,11 @@ function readJson(req) {
 
 function requestPath(req) {
   const raw = req.url || "/";
-  if (raw.startsWith("http://") || raw.startsWith("https://")) {
-    const parsed = new URL(raw);
-    return parsed.pathname + parsed.search;
-  }
-  return raw;
+  const parsed = new URL(raw, "http://navline.local");
+  // Vercel catch-all routes append the matched segments as ...path.
+  parsed.searchParams.delete("...path");
+  const search = parsed.searchParams.toString();
+  return parsed.pathname + (search ? "?" + search : "");
 }
 
 function requireAddress(value) {
