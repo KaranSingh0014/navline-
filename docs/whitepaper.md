@@ -81,6 +81,7 @@ These are absent on purpose. They are not hidden in another contract.
 - No mainnet deployment and no real USDC.
 - The public desk signs with shared testnet keys. Anyone with the link can press the buttons. The keys are not in the repository.
 - If the published value is a normal demo value near 1.00 and older than 2 days, the public desk republishes 1.00 so a judge does not meet a stale-price refusal. A published value of 100 is left in place, because that is the refusal test.
+- The public treasurer line returns to 8,000 tBILL locked and 100 dUSD drawn. A visitor can repay, unlock, or draw, and the next read of the desk puts that position back. The bookkeeper cap is cleared the same way.
 
 ## Where to check it
 

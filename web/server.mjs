@@ -148,8 +148,73 @@ async function keepOpen() {
   return keepingOpen;
 }
 
-async function readState() {
+const SHOW_LOCKED = 8000n * UNIT;
+const SHOW_DEBT = 100n * UNIT;
+let keepingShowcase = null;
+
+async function keepShowcase() {
+  // The public line is a showcase. Visitors can repay, unlock, or draw, and the
+  // next read puts 8,000 tBILL and 100 dUSD back. A published value of 100 is the
+  // bad-price proof, so this waits until the fund value is near 1.00 again.
+  if (!keysReady()) return;
+  if (keepingShowcase) return keepingShowcase;
+  keepingShowcase = (async () => {
+    const line = deployment.navline;
+    const treasurer = address("navline-treasurer");
+    const bookkeeper = address("navline-bookkeeper");
+    const nav = await simulate(deployment.nav, "last_nav", []);
+    if (!nearPar(nav ? units(nav.price) : null)) return;
+
+    const quote = await simulate(line, "quote", []);
+    const pricesOk = Boolean(quote?.accepted);
+    let pos = await simulate(line, "get_position", [addr(treasurer)]);
+    let collateral = BigInt(pos.collateral);
+    let debt = BigInt(pos.debt);
+
+    if (collateral === 0n && debt > 0n) {
+      await ensureBalance(deployment.dusd, treasurer, debt);
+      await send("navline-treasurer", line, "repay", [addr(treasurer), i128(debt)]);
+      debt = 0n;
+    }
+    if (collateral < SHOW_LOCKED) {
+      const need = SHOW_LOCKED - collateral;
+      await ensureBalance(deployment.tbill, treasurer, need);
+      await send("navline-treasurer", line, "deposit", [addr(treasurer), i128(need)]);
+      collateral = SHOW_LOCKED;
+    }
+    if (debt > SHOW_DEBT) {
+      const extra = debt - SHOW_DEBT;
+      await ensureBalance(deployment.dusd, treasurer, extra);
+      await send("navline-treasurer", line, "repay", [addr(treasurer), i128(extra)]);
+      debt = SHOW_DEBT;
+    }
+    if (pricesOk && debt < SHOW_DEBT) {
+      await send("navline-treasurer", line, "draw", [addr(treasurer), i128(SHOW_DEBT - debt)]);
+    }
+    if (pricesOk && collateral > SHOW_LOCKED) {
+      await send("navline-treasurer", line, "withdraw", [addr(treasurer), i128(collateral - SHOW_LOCKED)]);
+    }
+
+    const desk = await simulate(line, "get_desk", [addr(treasurer)]);
+    const today = quote ? Math.floor(Number(quote.checked_at) / 86400) : null;
+    const drawn = desk && today !== null && Number(desk.day) === today ? BigInt(desk.drawn_today) : 0n;
+    const capOk = desk && BigInt(desk.daily_cap) === 200n * UNIT && desk.bookkeeper === bookkeeper;
+    if (!capOk || drawn > 0n) {
+      await send("navline-treasurer", line, "set_bookkeeper", [
+        addr(treasurer),
+        addr(bookkeeper),
+        i128(200n * UNIT),
+      ]);
+    }
+  })().finally(() => {
+    keepingShowcase = null;
+  });
+  return keepingShowcase;
+}
+
+async function readState({ healPosition = false } = {}) {
   await keepOpen().catch(() => {});
+  if (healPosition) await keepShowcase().catch(() => {});
   const treasurer = keysReady() ? address("navline-treasurer") : null;
   const quote = await simulate(deployment.navline, "quote", []);
   const last = await simulate(deployment.navline, "last_check", []);
@@ -471,7 +536,7 @@ export async function handleRequest(req, res) {
         json(res, 500, { error: "Run scripts/demo.sh first" });
         return;
       }
-      json(res, 200, await readState());
+      json(res, 200, await readState({ healPosition: true }));
       return;
     }
     if (req.method === "GET" && req.url?.startsWith("/api/position")) {

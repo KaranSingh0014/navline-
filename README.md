@@ -52,6 +52,8 @@ Open https://navline.vercel.app. The page reads the live testnet position. The d
 
 If the published fund value is a normal demo value near 1.00 and older than 2 days, the public desk republishes 1.00. A published value of 100 is left in place, because that is the refusal test.
 
+The public line returns to 8,000 tBILL locked and 100 dUSD drawn. Repay, unlock, and an extra draw are put back on the next read, and a used bookkeeper cap is cleared. The bad-price proof is left alone while the published value is 100.
+
 On the local page:
 
 - Lock 2,000 tBILL, draw 100 dUSD, repay, unlock.

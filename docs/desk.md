@@ -12,6 +12,8 @@ https://navline.vercel.app reads the live testnet position and sends the demo tr
 
 The result bar stays at the bottom of the window.
 
+The public treasurer line is a showcase. A read of `/api/state` puts it back to 8,000 tBILL locked and 100 dUSD drawn, and clears a used bookkeeper cap, once the published fund value is near 1.00 and the two prices agree. A published value of 100 is left alone until the bad-price proof restores it. The page reads state about every 15 seconds, so a repay, an unlock, or an extra draw does not stay.
+
 ## Who signs
 
 Until a wallet is connected, the public buttons sign with four testnet keys: admin, treasurer, lender, and bookkeeper. On Vercel those secrets are environment variables. They are not in the git repository. Anyone who can open the link can press the buttons.
