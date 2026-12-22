@@ -166,8 +166,11 @@
     .note { color: var(--muted); font-size: 14px; }
     .agree { color: var(--green); }
     .disagree { color: var(--red); }
+    body { padding-bottom: 108px; }
     .dock {
-      max-width: 1180px; margin: 0 auto 8px; padding: 0 22px;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      max-width: 1180px; margin: 0 auto; padding: 0 22px 14px;
+      background: linear-gradient(180deg, transparent, #070707 32%);
     }
     #log {
       min-height: 52px; max-height: 168px; overflow: auto; white-space: pre-wrap;
@@ -717,7 +720,6 @@
       lines.push("Accepted check tx: " + body.result.acceptedHash);
       go(2);
       log.textContent = lines.join("\n");
-      log.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
     async function run(name) {
