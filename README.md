@@ -126,4 +126,13 @@ Recorded 22 December 2026 on the public desk. The same proof, after the line was
 
 The past-the-cap bookkeeper draw was refused in the same session. Debt stayed 100.
 
+Recorded again the same day, with the browser filling the frame.
+
+| Step | Hash |
+| --- | --- |
+| Publish fund value 100 | `cf1dd6c82458a77d6490f3206e111a9047aed201dc8116b7c9179cacd91e2658` |
+| Price check rejected | `b8064d983e82f643215e1a6fb829abbfb202933404df203897d3f30ec04789a0` |
+| Restore fund value 1.00 | `48c093712f186a1f60c46bd321b661ac38671c63fec44943240befbe931706ac` |
+| Price check accepted | `80cfff17b199777c800d18037ca2d5006e5a53b0b0ff6eb3fa5a96528127bf7c` |
+
 Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`
