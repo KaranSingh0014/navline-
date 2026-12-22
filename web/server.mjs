@@ -245,10 +245,18 @@ async function act(name) {
     ]);
   }
   if (name === "bookkeeper-over-cap") {
+    // Ask for one dollar past whatever is left today, so the refusal holds
+    // on a fresh UTC day and after the 200 cap is already used.
+    const quote = await simulate(line, "quote", []);
+    const desk = await simulate(line, "get_desk", [addr(treasurer)]);
+    const cap = desk ? BigInt(desk.daily_cap) : 0n;
+    const today = quote ? BigInt(Math.floor(Number(quote.checked_at) / 86400)) : null;
+    const drawn = desk && today !== null && BigInt(desk.day) === today ? BigInt(desk.drawn_today) : 0n;
+    const room = cap > drawn ? cap - drawn : 0n;
     return send("navline-bookkeeper", line, "draw_for", [
       addr(bookkeeper),
       addr(treasurer),
-      i128(UNIT),
+      i128(room + UNIT),
     ]);
   }
   if (name === "bookkeeper-unlock") {

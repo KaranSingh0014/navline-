@@ -39,7 +39,7 @@ Open https://navline.vercel.app. The page reads the live testnet position. The d
 
 1. Confirm the shop page shows locked tBILL, dollars drawn, and whether the two prices agree.
 2. On Prices, press **Prove a bad price is refused**. The desk publishes a fund value of 100, writes the rejection on chain, and the next draw fails. It then restores 1.00 and writes an accepted check, so the desk stays usable.
-3. On Keys, press **Bookkeeper tries 1 more** and **Bookkeeper tries to unlock**. Both must fail. If today’s cap of 200 is already used, **Bookkeeper draws 200** must also fail until the next UTC day.
+3. On Keys, press **Bookkeeper tries past the cap** and **Bookkeeper tries to unlock**. Both must fail. The past-the-cap draw fails even when today’s 200 is still unused. If the cap is already used, **Bookkeeper draws 200** must also fail until the next UTC day.
 4. Check a contract id or a transaction hash below on `https://stellar.expert/explorer/testnet`.
 
 If the published fund value is a normal demo value near 1.00 and older than 2 days, the public desk republishes 1.00. A published value of 100 is left in place, because that is the refusal test.
@@ -47,7 +47,7 @@ If the published fund value is a normal demo value near 1.00 and older than 2 da
 On the local page:
 
 - Lock 2,000 tBILL, draw 100 dUSD, repay, unlock.
-- Name the bookkeeper, let them draw 200, then try one more dollar and try to unlock. Both of those must fail.
+- Name the bookkeeper, let them draw 200, then press **Bookkeeper tries past the cap** and **Bookkeeper tries to unlock**. Both of those must fail.
 - **Republish fund value 1.00** if the published value is older than 7 days.
 - **Prove a bad price is refused** publishes 100, writes the rejection, refuses the draw, then restores 1.00.
 

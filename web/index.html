@@ -91,6 +91,8 @@
     .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: center; }
     .hero-actions, .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
     .fine { color: #7d7d7d; font-size: 13px; margin-top: 14px; }
+    .steps { margin: 12px 0 0; padding-left: 1.2rem; color: var(--muted); }
+    .steps li { margin: 8px 0; }
     .phone {
       background: linear-gradient(180deg, #161616, #0e0e0e);
       border: 1px solid var(--line); border-radius: 28px; padding: 18px;
@@ -241,8 +243,12 @@
       </div>
       <div class="panel" style="margin-top:18px">
         <span class="label">Judge path</span>
-        <p class="lede" style="margin-top:8px">Open Prices and press Prove a bad price is refused. The next draw must fail, then the fund value returns to 1.00. On Keys, Bookkeeper tries 1 more and Bookkeeper tries to unlock must both fail.</p>
-        <p class="fine" id="contract-links">NavLine contract CCM4L5MCMSCJ5MM4YGQ4P4BMKNB2W5CL3J4FB6UR6VBVMDALS26EB26N. Reflector USDC oracle CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63.</p>
+        <ol class="steps">
+          <li>On Prices, press Prove a bad price is refused. The next draw fails, then the fund value returns to 1.00.</li>
+          <li>On Keys, press Bookkeeper tries past the cap. That draw fails even when today’s 200 is still unused.</li>
+          <li>Press Bookkeeper tries to unlock. The bookkeeper cannot unlock the tokens.</li>
+        </ol>
+        <p class="fine">Contract links are on Prices. Check them on <a href="https://stellar.expert/explorer/testnet">Stellar Expert</a>.</p>
       </div>
     </section>
 
@@ -359,7 +365,7 @@
       <div class="row">
         <button class="act secondary" data-act="name-bookkeeper">Name the bookkeeper, cap 200</button>
         <button class="act orange" data-act="bookkeeper-draw">Bookkeeper draws 200</button>
-        <button class="act secondary" data-act="bookkeeper-over-cap">Bookkeeper tries 1 more</button>
+        <button class="act secondary" data-act="bookkeeper-over-cap">Bookkeeper tries past the cap</button>
         <button class="act secondary" data-act="bookkeeper-unlock">Bookkeeper tries to unlock</button>
       </div>
       <p class="note" id="cap-note">The bookkeeper can draw up to 200 dUSD in one UTC day.</p>
@@ -585,8 +591,8 @@
       if (capNote && state.desk) {
         const left = Math.max(0, Number(state.desk.dailyCap) - Number(state.desk.drawnToday));
         capNote.textContent = left === 0
-          ? "Today’s bookkeeper cap of 200 is already used. Bookkeeper draws 200 must fail until the next UTC day. Bookkeeper tries 1 more must also fail."
-          : "The bookkeeper can still draw " + n(left) + " dUSD today. The daily cap is 200.";
+          ? "Today’s bookkeeper cap of 200 is already used. Bookkeeper draws 200 must fail until the next UTC day. Bookkeeper tries past the cap must also fail."
+          : "The bookkeeper can still draw " + n(left) + " dUSD today. Bookkeeper tries past the cap asks for one more than that, so it must fail.";
       }
       const agree = document.getElementById("agree");
       agree.textContent = state.pricesAgree ? "Yes" : "No";
@@ -773,8 +779,11 @@
     }
 
     function explain(name, raw) {
-      if (name === "bookkeeper-over-cap" || raw.includes("#9")) {
-        return "Refused. The bookkeeper has already drawn today's limit of 200.";
+      if (name === "bookkeeper-over-cap") {
+        return "Refused. That draw is one past the bookkeeper's daily cap of 200.";
+      }
+      if (name === "bookkeeper-draw" && raw.includes("#9")) {
+        return "Refused. Today's bookkeeper cap of 200 is already used.";
       }
       if (name === "bookkeeper-unlock") {
         return "Refused. The bookkeeper cannot unlock the treasurer's tokens.";
