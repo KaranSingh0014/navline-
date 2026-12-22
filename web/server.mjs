@@ -448,6 +448,18 @@ export async function handleRequest(req, res) {
       res.end(sdk);
       return;
     }
+    if (req.method === "GET" && req.url?.startsWith("/docs/")) {
+      const name = req.url.slice("/docs/".length);
+      const allowed = new Set(["whitepaper.md", "architecture.md", "desk.md", "README.md"]);
+      if (!allowed.has(name)) {
+        json(res, 404, { error: "Not found" });
+        return;
+      }
+      const file = readFileSync(join(root, "docs", name));
+      res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" });
+      res.end(file);
+      return;
+    }
     if (req.method === "GET" && (req.url === "/logo.png" || req.url === "/favicon.png")) {
       const file = readFileSync(join(dirname(fileURLToPath(import.meta.url)), req.url.slice(1)));
       res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" });

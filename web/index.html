@@ -91,6 +91,21 @@
     .hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: center; }
     .hero-actions, .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
     .fine { color: #7d7d7d; font-size: 13px; margin-top: 14px; }
+    .paper {
+      margin-top: 22px; max-width: 760px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 8px 24px 18px;
+    }
+    .paper h1 { font-size: 34px; margin: 18px 0 10px; }
+    .paper h2 { font-size: 26px; margin: 26px 0 8px; }
+    .paper h3 { font-size: 18px; margin: 18px 0 6px; letter-spacing: -0.03em; }
+    .paper p, .paper li { color: #d0d0d0; font-weight: 450; }
+    .paper a { color: var(--orange); text-decoration: underline; }
+    .paper table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 14px; }
+    .paper th, .paper td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .paper code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #fff; }
+    .paper pre { overflow: auto; background: #0c0c0c; border-radius: 12px; padding: 12px 14px; }
+    .paper pre code { color: #e8e8e8; }
     .steps { margin: 12px 0 0; padding-left: 1.2rem; color: var(--muted); }
     .steps li { margin: 8px 0; }
     .phone {
@@ -251,7 +266,7 @@
           <li>On Keys, press Bookkeeper tries past the cap. That draw fails even when today’s 200 is still unused.</li>
           <li>Press Bookkeeper tries to unlock. The bookkeeper cannot unlock the tokens.</li>
         </ol>
-        <p class="fine">Contract links are on Prices. Check them on <a href="https://stellar.expert/explorer/testnet">Stellar Expert</a>.</p>
+        <p class="fine">Contract links are on Prices. The write-up is on <button class="ghost" type="button" data-go="paper" style="padding:4px 10px">Paper</button>.</p>
       </div>
     </section>
 
@@ -374,6 +389,19 @@
       <p class="note" id="cap-note">The bookkeeper can draw up to 200 dUSD in one UTC day.</p>
     </section>
 
+    <section class="page" id="paper" data-name="Paper">
+      <p class="kicker">Whitepaper</p>
+      <h2>Same-day cash.<br /><em>Two prices.</em></h2>
+      <p class="lede">The paper, the contract map, and the desk notes. The same files are in the repository under docs.</p>
+      <div class="row" id="doc-switch">
+        <button class="act orange" type="button" data-doc="whitepaper.md">Whitepaper</button>
+        <button class="act secondary" type="button" data-doc="architecture.md">Architecture</button>
+        <button class="act secondary" type="button" data-doc="desk.md">Desk</button>
+      </div>
+      <article class="paper" id="paper-body"><p>Loading the whitepaper…</p></article>
+      <p class="fine"><a id="paper-source" href="https://github.com/KaranSingh0014/navline-/blob/main/docs/whitepaper.md">Read this file on GitHub</a></p>
+    </section>
+
     <section class="page" id="wallet" data-name="Wallet">
       <h1>Wallet check</h1>
       <p class="lede">See what a Stellar address has locked and drawn on this line. Checking an address reads public chain state. Nothing is signed.</p>
@@ -399,7 +427,7 @@
       </div>
       <div>
         <span class="label">Desk</span>
-        <p>Shop<br />Desk<br />Prices<br />Line<br />Keys<br />Wallet</p>
+        <p>Shop<br />Desk<br />Prices<br />Line<br />Keys<br />Paper<br />Wallet</p>
       </div>
       <div>
         <span class="label">Stand-ins</span>
@@ -463,6 +491,114 @@
       if (next !== index) mark(next);
     }, { threshold: 0.45 });
     slides.forEach((slide) => seen.observe(slide));
+
+    function escapeHtml(value) {
+      return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function inlineMd(value) {
+      let text = escapeHtml(value);
+      text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+      text = text.replace(/(^|[^"'=])(https?:\/\/[^\s<)]+)/g, function (_, pre, url) {
+        return pre + '<a href="' + url + '">' + url + '</a>';
+      });
+      return text;
+    }
+
+    function renderMarkdown(source) {
+      const lines = source.replace(/\r\n/g, "\n").split("\n");
+      const out = [];
+      let i = 0;
+      const flushParagraph = (buf) => {
+        if (buf.length) out.push("<p>" + inlineMd(buf.join(" ")) + "</p>");
+      };
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) {
+          i += 1;
+          continue;
+        }
+        if (line.startsWith("```")) {
+          const buf = [];
+          i += 1;
+          while (i < lines.length && !lines[i].startsWith("```")) {
+            buf.push(lines[i]);
+            i += 1;
+          }
+          i += 1;
+          out.push("<pre><code>" + escapeHtml(buf.join("\n")) + "</code></pre>");
+          continue;
+        }
+        const heading = /^(#{1,3}) (.+)$/.exec(line);
+        if (heading) {
+          const level = heading[1].length;
+          out.push("<h" + level + ">" + inlineMd(heading[2]) + "</h" + level + ">");
+          i += 1;
+          continue;
+        }
+        if (line.startsWith("|")) {
+          const rows = [];
+          while (i < lines.length && lines[i].startsWith("|")) {
+            rows.push(lines[i]);
+            i += 1;
+          }
+          const cells = (row) => row.split("|").slice(1, -1).map((cell) => cell.trim());
+          const head = cells(rows[0]);
+          const body = rows.slice(2).map(cells);
+          out.push("<table><thead><tr>" + head.map((cell) => "<th>" + inlineMd(cell) + "</th>").join("") + "</tr></thead><tbody>" + body.map((row) => "<tr>" + row.map((cell) => "<td>" + inlineMd(cell) + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
+          continue;
+        }
+        if (/^\d+\. /.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\d+\. /.test(lines[i])) {
+            items.push(lines[i].replace(/^\d+\. /, ""));
+            i += 1;
+          }
+          out.push("<ol>" + items.map((item) => "<li>" + inlineMd(item) + "</li>").join("") + "</ol>");
+          continue;
+        }
+        if (line.startsWith("- ")) {
+          const items = [];
+          while (i < lines.length && lines[i].startsWith("- ")) {
+            items.push(lines[i].slice(2));
+            i += 1;
+          }
+          out.push("<ul>" + items.map((item) => "<li>" + inlineMd(item) + "</li>").join("") + "</ul>");
+          continue;
+        }
+        const buf = [];
+        while (i < lines.length && lines[i].trim() && !lines[i].startsWith("#") && !lines[i].startsWith("|") && !lines[i].startsWith("- ") && !/^\d+\. /.test(lines[i]) && !lines[i].startsWith("```")) {
+          buf.push(lines[i].trim());
+          i += 1;
+        }
+        flushParagraph(buf);
+      }
+      return out.join("");
+    }
+
+    const paperBody = document.getElementById("paper-body");
+    const paperSource = document.getElementById("paper-source");
+    async function loadDoc(name) {
+      document.querySelectorAll("[data-doc]").forEach((button) => {
+        button.classList.toggle("orange", button.dataset.doc === name);
+        button.classList.toggle("secondary", button.dataset.doc !== name);
+      });
+      paperSource.href = "https://github.com/KaranSingh0014/navline-/blob/main/docs/" + name;
+      paperBody.innerHTML = "<p>Loading…</p>";
+      try {
+        const res = await fetch("/docs/" + name);
+        if (!res.ok) throw new Error("missing");
+        paperBody.innerHTML = renderMarkdown(await res.text());
+      } catch {
+        paperBody.innerHTML = "<p>The note did not load. Read it on GitHub.</p>";
+      }
+    }
+    document.querySelectorAll("[data-doc]").forEach((button) => {
+      button.addEventListener("click", () => loadDoc(button.dataset.doc));
+    });
+    loadDoc("whitepaper.md");
 
     const globe = document.getElementById("globe");
     const gctx = globe.getContext("2d");

@@ -6,6 +6,14 @@ A draw is allowed only when two prices agree: the fund value published for this 
 
 This is a hackathon demo on testnet. It is not a real fund, not real USDC, and not a lending market. There is no liquidation and no interest.
 
+## Docs
+
+- [Whitepaper](docs/whitepaper.md)
+- [Architecture](docs/architecture.md)
+- [Desk notes](docs/desk.md)
+
+The live desk renders the same files at https://navline.vercel.app/#paper
+
 ## Who it is for
 
 The treasurer of a small shop, and a bookkeeper who is allowed to draw a limited amount and is not handed the keys. The bookkeeper cannot change the fund value and cannot unlock the tokens.
