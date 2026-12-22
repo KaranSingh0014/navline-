@@ -113,4 +113,15 @@ Recorded 21 December 2026. The published value was set to 100, the rejection was
 
 The refused draw did not leave a successful transaction hash. Debt stayed 100.
 
+Recorded 22 December 2026 on the public desk. The same proof, after the line was set to put itself back.
+
+| Step | Hash |
+| --- | --- |
+| Publish fund value 100 | `c0e3c62944b0bc871367c831df9c29ef4bcfe0efbf39034bbb0067e436b88887` |
+| Price check rejected | `9cbae3c9ab5bf322234764fba87eecf96455e8ca37e2f4208bd5dde01e743eb5` |
+| Restore fund value 1.00 | `9795c5abf9b59a28e6433e6459f39c7d064e2e45d2304f5cf699b76acf99390e` |
+| Price check accepted | `b9107b1f0c97b7ee96fda9a8f16ef7c85a952834dc670cf9364cd2a8bc040ffe` |
+
+The past-the-cap bookkeeper draw was refused in the same session. Debt stayed 100.
+
 Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`
