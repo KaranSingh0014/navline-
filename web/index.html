@@ -109,6 +109,10 @@
     .paper pre code { color: #e8e8e8; }
     .steps { margin: 12px 0 0; padding-left: 1.2rem; color: var(--muted); }
     .steps li { margin: 8px 0; }
+    .proof {
+      width: 100%; max-width: 760px; margin-top: 18px; display: block;
+      border-radius: 18px; border: 1px solid var(--line); background: #000;
+    }
     .phone {
       background: linear-gradient(180deg, #161616, #0e0e0e);
       border: 1px solid var(--line); border-radius: 28px; padding: 18px;
@@ -262,6 +266,12 @@
       </div>
       <div class="panel" style="margin-top:18px">
         <span class="label">Judge path</span>
+        <ul class="steps" id="ready-checks">
+          <li id="check-prices">Reading the two prices.</li>
+          <li id="check-line">Reading the showcase line.</li>
+          <li id="check-cap">Reading the bookkeeper cap.</li>
+        </ul>
+        <video class="proof" controls preload="metadata" src="/proof.mp4" aria-label="Walkthrough of the bad-price refusal and the bookkeeper cap"></video>
         <ol class="steps">
           <li>On Prices, press Prove a bad price is refused. The next draw fails, then the fund value returns to 1.00.</li>
           <li>On Keys, press Bookkeeper tries past the cap. That draw fails even when today’s 200 is still unused.</li>
@@ -733,6 +743,23 @@
       setStat("agree", state.pricesAgree ? "Yes" : "No");
       setStat("cap", state.desk ? n(state.desk.dailyCap) : "—");
       setStat("drawn", state.desk ? n(state.desk.drawnToday) : "—");
+      const checkPrices = document.getElementById("check-prices");
+      const checkLine = document.getElementById("check-line");
+      const checkCap = document.getElementById("check-cap");
+      if (checkPrices) {
+        checkPrices.textContent = state.pricesAgree
+          ? "Prices agree. The published fund value and live USDC are inside 2 percent."
+          : "Prices do not agree. A draw is refused until they do.";
+      }
+      if (checkLine) {
+        const showcase = Number(state.locked) === 8000 && Number(state.debt) === 100;
+        checkLine.textContent = showcase
+          ? "Showcase is 8,000 tBILL locked and 100 dUSD drawn."
+          : "Showcase is returning to 8,000 tBILL locked and 100 dUSD drawn.";
+      }
+      if (checkCap && state.desk) {
+        checkCap.textContent = "Bookkeeper cap is " + n(state.desk.dailyCap) + " dUSD. Drawn today is " + n(state.desk.drawnToday) + ".";
+      }
       const capNote = document.getElementById("cap-note");
       if (capNote && state.desk) {
         const left = Math.max(0, Number(state.desk.dailyCap) - Number(state.desk.drawnToday));

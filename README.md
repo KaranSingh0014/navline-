@@ -41,6 +41,8 @@ Then open http://127.0.0.1:4173
 
 The public desk is https://navline.vercel.app
 
+The judge walkthrough is on that desk, and at https://navline.vercel.app/proof.mp4
+
 ## For judges
 
 Open https://navline.vercel.app. The page reads the live testnet position. The demo buttons sign with shared testnet keys. Anyone with the link can use those buttons.

@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFileSync, existsSync } from "node:fs";
+import { createReadStream, readFileSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -523,6 +523,31 @@ export async function handleRequest(req, res) {
       const file = readFileSync(join(root, "docs", name));
       res.writeHead(200, { "content-type": "text/markdown; charset=utf-8" });
       res.end(file);
+      return;
+    }
+    if (req.method === "GET" && req.url === "/proof.mp4") {
+      const filePath = join(dirname(fileURLToPath(import.meta.url)), "proof.mp4");
+      const size = statSync(filePath).size;
+      const range = req.headers.range;
+      if (range) {
+        const match = /bytes=(\d+)-(\d*)/.exec(range);
+        const start = match ? Number(match[1]) : 0;
+        const end = match && match[2] ? Number(match[2]) : size - 1;
+        res.writeHead(206, {
+          "content-type": "video/mp4",
+          "content-range": `bytes ${start}-${end}/${size}`,
+          "accept-ranges": "bytes",
+          "content-length": end - start + 1,
+        });
+        createReadStream(filePath, { start, end }).pipe(res);
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "video/mp4",
+        "content-length": size,
+        "accept-ranges": "bytes",
+      });
+      createReadStream(filePath).pipe(res);
       return;
     }
     if (req.method === "GET" && (req.url === "/logo.png" || req.url === "/favicon.png")) {

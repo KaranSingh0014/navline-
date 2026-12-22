@@ -1,6 +1,6 @@
 # The public desk
 
-https://navline.vercel.app reads the live testnet position and sends the demo transactions. The page is `web/index.html`. The signer is `web/server.mjs`, hosted as a Vercel function.
+https://navline.vercel.app reads the live testnet position and sends the demo transactions. The same page plays the judge walkthrough from https://navline.vercel.app/proof.mp4 The page is `web/index.html`. The signer is `web/server.mjs`, hosted as a Vercel function.
 
 ## What a judge should press
 

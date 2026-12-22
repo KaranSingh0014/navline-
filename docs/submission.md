@@ -6,6 +6,7 @@ Paste this over the current build description. The live button is **Prove a bad 
 NavLine lets a shop lock a demo fund token and draw demo dollars today, instead of waiting to sell the token tomorrow. A draw is refused when the published fund value and Reflector’s live USDC price disagree by more than 2 percent.
 
 Live desk: https://navline.vercel.app
+Walkthrough: https://navline.vercel.app/proof.mp4
 Whitepaper: https://navline.vercel.app/#paper
 Repository: https://github.com/KaranSingh0014/navline-
 
