@@ -92,7 +92,7 @@
     .hero-actions, .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
     .fine { color: #7d7d7d; font-size: 13px; margin-top: 14px; }
     .paper {
-      margin-top: 22px; max-width: 760px;
+      margin-top: 22px; max-width: min(760px, 100%);
       background: var(--card); border: 1px solid var(--line); border-radius: 18px;
       padding: 8px 24px 18px;
     }
@@ -101,10 +101,11 @@
     .paper h3 { font-size: 18px; margin: 18px 0 6px; letter-spacing: -0.03em; }
     .paper p, .paper li { color: #d0d0d0; font-weight: 450; }
     .paper a { color: var(--orange); text-decoration: underline; }
-    .paper table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 14px; }
-    .paper th, .paper td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .paper code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #fff; }
-    .paper pre { overflow: auto; background: #0c0c0c; border-radius: 12px; padding: 12px 14px; }
+    .paper .table-wrap { width: 100%; overflow-x: auto; margin: 12px 0 18px; }
+    .paper table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .paper th, .paper td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
+    .paper code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: #fff; word-break: break-all; }
+    .paper pre { overflow: auto; background: #0c0c0c; border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; }
     .paper pre code { color: #e8e8e8; }
     .steps { margin: 12px 0 0; padding-left: 1.2rem; color: var(--muted); }
     .steps li { margin: 8px 0; }
@@ -478,18 +479,29 @@
 
     const fromHash = slides.findIndex((slide) => "#" + slide.id === location.hash);
     mark(fromHash >= 0 ? fromHash : 0);
-    if (fromHash > 0) slides[index].scrollIntoView({ block: "start" });
-    else window.scrollTo(0, 0);
+    if (fromHash > 0) {
+      navLock = Date.now() + 900;
+      slides[index].scrollIntoView({ block: "start" });
+    } else window.scrollTo(0, 0);
 
+    const visibleHeight = new Map();
     const seen = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible) return;
-      const next = slides.indexOf(visible.target);
-      if (Date.now() < navLock) return;
+      for (const entry of entries) {
+        visibleHeight.set(entry.target, entry.isIntersecting ? entry.intersectionRect.height : 0);
+      }
+      let best = null;
+      let bestHeight = 0;
+      for (const slide of slides) {
+        const height = visibleHeight.get(slide) || 0;
+        if (height > bestHeight) {
+          bestHeight = height;
+          best = slide;
+        }
+      }
+      if (!best || Date.now() < navLock) return;
+      const next = slides.indexOf(best);
       if (next !== index) mark(next);
-    }, { threshold: 0.45 });
+    }, { threshold: [0, 0.15, 0.4, 0.7, 1] });
     slides.forEach((slide) => seen.observe(slide));
 
     function escapeHtml(value) {
@@ -547,7 +559,7 @@
           const cells = (row) => row.split("|").slice(1, -1).map((cell) => cell.trim());
           const head = cells(rows[0]);
           const body = rows.slice(2).map(cells);
-          out.push("<table><thead><tr>" + head.map((cell) => "<th>" + inlineMd(cell) + "</th>").join("") + "</tr></thead><tbody>" + body.map((row) => "<tr>" + row.map((cell) => "<td>" + inlineMd(cell) + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
+          out.push("<div class=\"table-wrap\"><table><thead><tr>" + head.map((cell) => "<th>" + inlineMd(cell) + "</th>").join("") + "</tr></thead><tbody>" + body.map((row) => "<tr>" + row.map((cell) => "<td>" + inlineMd(cell) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>");
           continue;
         }
         if (/^\d+\. /.test(line)) {

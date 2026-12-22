@@ -4,9 +4,9 @@ A shop locks a fund token worth about one dollar and draws cash against it today
 
 This paper describes the Stellar testnet demo built for Stellar Hacks: Full Orbit. It is not a real fund, not real USDC, and not a lending market. There is no interest and no liquidation.
 
-Live desk: https://navline.vercel.app
+Live desk: [navline.vercel.app](https://navline.vercel.app)
 
-Repository: https://github.com/KaranSingh0014/navline-
+Repository: [github.com/KaranSingh0014/navline-](https://github.com/KaranSingh0014/navline-)
 
 ## The problem
 
