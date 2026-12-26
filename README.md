@@ -16,7 +16,11 @@ The live desk renders the same files at https://navline.vercel.app/#paper
 
 ## Who it is for
 
-The treasurer of a small shop, and a bookkeeper who is allowed to draw a limited amount and is not handed the keys. The bookkeeper cannot change the fund value and cannot unlock the tokens.
+The treasurer of a shop that already holds a fund token worth about one dollar, and a bookkeeper who is allowed to draw a limited amount and is not handed the keys. The bookkeeper cannot change the fund value and cannot unlock the tokens.
+
+The lender lets cash out only when the published fund value and the live dollar price agree, and only up to half the locked value.
+
+A real user would already hold that fund token and need dollars today. This desk uses stand-in tBILL and dUSD, so no shop can use it with real money yet.
 
 ## What is mocked
 
@@ -134,5 +138,16 @@ Recorded again the same day, with the browser filling the frame.
 | Price check rejected | `b8064d983e82f643215e1a6fb829abbfb202933404df203897d3f30ec04789a0` |
 | Restore fund value 1.00 | `48c093712f186a1f60c46bd321b661ac38671c63fec44943240befbe931706ac` |
 | Price check accepted | `80cfff17b199777c800d18037ca2d5006e5a53b0b0ff6eb3fa5a96528127bf7c` |
+
+Recorded 26 December 2026 on the public desk. The published value was set to 100, the rejection was written, the next draw was refused with contract error 2, then the value was restored to 1.00. The bookkeeper’s past-the-cap draw was refused with contract error 9. The bookkeeper’s unlock failed. Debt stayed 100. The line then read 8,000 tBILL locked, 100 dUSD drawn, and the two prices agreed.
+
+| Step | Hash |
+| --- | --- |
+| Publish fund value 100 | `3b34b33c10444b7af58f7ca379a4811ea7d429b23f9004ae39fbe434138510c8` |
+| Price check rejected | `d3d8bcb9728c510562608e01d60c0e2b8c7bba3d2d2b4067bea9ded6eee90941` |
+| Restore fund value 1.00 | `4165565211699a87e2b8bb590e3aab7c72cb55511ef9933187096bd33f4d19f6` |
+| Price check accepted | `93f276533b95f9076aeef3be8838dff456b56f0fcaea72bb19f80532c8a4bb55` |
+
+The refused draw did not leave a successful transaction hash. The failed bookkeeper unlock is `7f5504ae79c0c7ee5e1f23ebf52ac26f665cb25e0bad266c7a8770e92774f8a6`.
 
 Explorer: `https://stellar.expert/explorer/testnet/tx/<hash>`

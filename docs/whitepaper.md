@@ -14,6 +14,12 @@ A small shop can hold a token that tracks a short fund, such as a Treasury bill 
 
 A lender will not hand over cash on a number the shop typed in. The lender needs a published fund value, a live dollar price, and a rule that stops the draw when those two disagree. The shop, in turn, should not have to give the person at the counter the key that unlocks the tokens.
 
+## Who it is for
+
+The treasurer locks the fund token and draws dollars. A named bookkeeper may draw up to a daily cap and cannot unlock the tokens. The lender lets cash out only when the two prices agree, and only up to half the locked value.
+
+A real user would already hold that fund token and need dollars today. This demo uses stand-in tBILL and dUSD, so no shop can use it with real money yet.
+
 ## What the demo does
 
 NavLine is one facility on Stellar testnet.
